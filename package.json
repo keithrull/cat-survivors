@@ -1,0 +1,27 @@
+{
+  "name": "cat-survivors",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Cat Survivors — 3D Three.js roguelike base-defense and horde survival shooter inspired by Duck Survival.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/keithrull/cat-survivors.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/keithrull/cat-survivors/issues"
+  },
+  "homepage": "https://github.com/keithrull/cat-survivors#readme",
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  }
+}

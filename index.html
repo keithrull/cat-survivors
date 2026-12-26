@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cat Survivors — Build by Day, Defend by Night</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231e1a17'/%3E%3Ccircle cx='32' cy='40' r='13' fill='%23f4a635'/%3E%3Ccircle cx='18' cy='24' r='6' fill='%23f4a635'/%3E%3Ccircle cx='28' cy='18' r='6' fill='%23f4a635'/%3E%3Ccircle cx='39' cy='18' r='6' fill='%23f4a635'/%3E%3Ccircle cx='48' cy='25' r='6' fill='%23f4a635'/%3E%3C/svg%3E" />
+  <meta name="description" content="Cat Survivors is a 3D Three.js roguelike base-defense and horde survival shooter inspired by Duck Survival. Build your wasteland fortress by day and fight off mutated hordes by night." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div id="game-root">
+    <!-- Three.js Canvas Mount -->
+    <div id="canvas-container"></div>
+
+    <!-- Floating Damage Numbers / World Toasts Overlay -->
+    <div id="floating-layer" aria-hidden="true"></div>
+
+    <!-- Top Tactical HUD -->
+    <header id="hud-top" class="hud hidden">
+      <div class="hud-group hud-phase-card">
+        <div class="phase-badge" id="phase-badge">
+          <span class="phase-icon" id="phase-icon">☀️</span>
+          <span class="phase-label" id="phase-label">DAY 1</span>
+        </div>
+        <div class="wave-meta">
+          <div class="wave-title" id="wave-title">BUILD &amp; FORTIFY</div>
+          <div class="wave-bar-track">
+            <div class="wave-bar-fill" id="wave-bar-fill"></div>
+          </div>
+        </div>
+        <div class="boss-badge hidden" id="boss-badge" title="Boss Wave Incoming">☠ BOSS</div>
+      </div>
+
+      <div class="hud-group hud-hq-card">
+        <div class="stat-row">
+          <span class="stat-label">CAMP HQ</span>
+          <span class="stat-value" id="hq-hp-text">500 / 500</span>
+        </div>
+        <div class="hp-track hq-track">
+          <div class="hp-fill hq-fill" id="hq-hp-fill"></div>
+        </div>
+      </div>
+
+      <div class="hud-group hud-resources">
+        <div class="res-pill gold-pill" title="Gold for building & upgrading structures">
+          <span class="res-icon">🪙</span>
+          <span class="res-num" id="gold-value">80</span>
+          <span class="res-income" id="gold-income">+35/day</span>
+        </div>
+        <div class="res-pill kills-pill" title="Enemies defeated">
+          <span class="res-icon">🐾</span>
+          <span class="res-num" id="kills-value">0</span>
+        </div>
+        <button id="btn-mute" class="icon-btn" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊</button>
+        <button id="btn-pause" class="icon-btn" title="Pause (Esc)" aria-label="Pause Game">⏸</button>
+      </div>
+    </header>
+
+    <!-- Boss Health Bar (Visible during Boss Encounters) -->
+    <div id="boss-hud" class="hidden">
+      <div class="boss-hud-header">
+        <span class="boss-name" id="boss-name">PLAGUE NURSE RAT</span>
+        <span class="boss-hp-num" id="boss-hp-num">2000 / 2000</span>
+      </div>
+      <div class="boss-bar-track">
+        <div class="boss-bar-fill" id="boss-bar-fill"></div>
+      </div>
+      <div class="boss-telegraph-hint hidden" id="boss-telegraph-hint">⚠ LASER SWEEP — DODGE MANUALLY!</div>
+    </div>
+
+    <!-- Day Phase Helper Banner -->
+    <div id="day-banner" class="hidden">
+      <span id="day-banner-text">Walk onto glowing pads or click them to build turrets, mines &amp; barracks.</span>
+    </div>
+
+    <!-- Contextual Build / Upgrade Panel -->
+    <aside id="build-panel" class="hidden" aria-label="Structure Builder">
+      <div class="build-panel-header">
+        <div>
+          <div class="build-pad-tag" id="build-pad-tag">BUILD PAD</div>
+          <h2 id="build-panel-title">Construct Structure</h2>
+        </div>
+        <button id="btn-close-build" class="close-x" aria-label="Close">✕</button>
+      </div>
+      <div id="build-options-grid" class="build-options-grid"></div>
+    </aside>
+
+    <!-- Bottom Combat HUD -->
+    <footer id="hud-bottom" class="hud hidden">
+      <div class="hero-vitals-card">
+        <div class="hero-level-badge" id="hero-level">LV 1</div>
+        <div class="vitals-bars">
+          <div class="vital-line">
+            <span class="vital-name" id="hero-name-tag">STRIKER CAT</span>
+            <span class="vital-nums" id="hero-hp-text">140 / 140</span>
+          </div>
+          <div class="hp-track hero-track">
+            <div class="hp-fill hero-fill" id="hero-hp-fill"></div>
+          </div>
+          <div class="xp-track">
+            <div class="xp-fill" id="hero-xp-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="skills-dock" id="skills-dock" aria-label="Active Skills"></div>
+
+      <div class="action-dock">
+        <button id="btn-titan" class="titan-btn" disabled title="Charge by defeating enemies (Q)">
+          <div class="titan-fill" id="titan-fill"></div>
+          <div class="titan-content">
+            <span class="titan-label">MECHA TITAN</span>
+            <span class="titan-pct" id="titan-pct">0%</span>
+          </div>
+          <kbd class="hotkey">Q</kbd>
+        </button>
+
+        <button id="btn-dash" class="dash-btn hidden" title="Evade Dash (Space)">
+          <span class="dash-label">DASH</span>
+          <kbd class="hotkey">SPACE</kbd>
+        </button>
+
+        <button id="btn-start-night" class="battle-btn" title="Start Night Siege (Space)">
+          <span class="battle-label">START NIGHT</span>
+          <kbd class="hotkey">SPACE</kbd>
+        </button>
+      </div>
+    </footer>
+
+    <!-- Touch Joystick (Mobile / Touch Devices) -->
+    <div id="touch-joystick" class="hidden" aria-hidden="true">
+      <div class="joy-base">
+        <div class="joy-knob" id="joy-knob"></div>
+      </div>
+    </div>
+
+    <!-- Title / Armory / Companion Select Screen -->
+    <section id="title-screen" class="overlay-screen">
+      <div class="title-card">
+        <div class="title-header">
+          <div class="title-emblem">🐾</div>
+          <div>
+            <p class="title-kicker">WASTELAND TOWER DEFENSE • HORDE SHOOTER</p>
+            <h1 class="title-main">CAT SURVIVORS</h1>
+          </div>
+          <div class="paw-bank" title="Permanent Paw Coins earned from runs">
+            <span class="paw-icon">🪙</span>
+            <span id="paw-coins-bank">0</span>
+            <span class="paw-label">PAW COINS</span>
+          </div>
+        </div>
+
+        <p class="title-sub">
+          <strong>Build by Day, Shoot by Night.</strong> Construct mines, yarn-gatling turrets, and kitten barracks during the calm sun, then survive mutated wasteland sieges, draft evolving Lv. 6 skills, and unleash the Mecha-Cat Titan.
+        </p>
+
+        <div class="title-columns">
+          <!-- Companion Selection -->
+          <div class="panel-section">
+            <div class="section-head">
+              <h2>1. Choose Companion Hero</h2>
+              <span class="section-hint">Fights beside you &amp; grants +25% Elemental Synergy</span>
+            </div>
+            <div id="companion-grid" class="companion-grid"></div>
+          </div>
+
+          <!-- Permanent Armory Gear -->
+          <div class="panel-section">
+            <div class="section-head">
+              <h2>2. Permanent Gear Armory</h2>
+              <span class="section-hint">Persists across every run</span>
+            </div>
+            <div id="armory-grid" class="armory-grid"></div>
+          </div>
+        </div>
+
+        <div class="title-footer">
+          <div class="controls-strip">
+            <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
+            <span><kbd>E</kbd> or <kbd>Click</kbd> Build Pad</span>
+            <span><kbd>SPACE</kbd> Start Night / Dash</span>
+            <span><kbd>Q</kbd> Mecha-Cat Titan</span>
+            <span><kbd>1-3</kbd> Pick Skill</span>
+          </div>
+          <button id="btn-play" class="primary-cta">DEPLOY TO WASTELAND</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3-Card Roguelike Skill Selection Modal -->
+    <section id="skill-modal" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-labelledby="skill-modal-title">
+      <div class="skill-modal-box">
+        <div class="skill-modal-head">
+          <p class="modal-kicker">LEVEL UP — CHOOSE A SKILL</p>
+          <h2 id="skill-modal-title">Stack skills to Lv. 6 to unlock Awakened Evolutions</h2>
+        </div>
+        <div id="skill-cards-container" class="skill-cards-container"></div>
+      </div>
+    </section>
+
+    <!-- Pause Modal -->
+    <section id="pause-modal" class="overlay-screen hidden" role="dialog" aria-modal="true">
+      <div class="compact-modal">
+        <h2>PAUSED</h2>
+        <p class="compact-sub">The wasteland holds its breath.</p>
+        <div class="compact-actions">
+          <button id="btn-resume" class="primary-cta">RESUME</button>
+          <button id="btn-quit-run" class="secondary-cta">RETURN TO CAMP</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Victory / Defeat Summary Modal -->
+    <section id="summary-modal" class="overlay-screen hidden" role="dialog" aria-modal="true">
+      <div class="summary-card">
+        <div class="summary-header">
+          <span class="summary-badge" id="summary-badge">VICTORY</span>
+          <h2 id="summary-title">WASTELAND CLEARED!</h2>
+          <p id="summary-subtitle">Survived all 10 Nights and defeated the Apex Wasteland Hound.</p>
+        </div>
+
+        <div class="summary-stats-row">
+          <div class="summary-stat">
+            <span class="s-label">NIGHTS SURVIVED</span>
+            <span class="s-val" id="sum-nights">10</span>
+          </div>
+          <div class="summary-stat">
+            <span class="s-label">ENEMIES SLAIN</span>
+            <span class="s-val" id="sum-kills">240</span>
+          </div>
+          <div class="summary-stat">
+            <span class="s-label">HERO LEVEL</span>
+            <span class="s-val" id="sum-level">14</span>
+          </div>
+          <div class="summary-stat reward-stat">
+            <span class="s-label">PAW COINS EARNED</span>
+            <span class="s-val" id="sum-coins">+180</span>
+          </div>
+        </div>
+
+        <div class="damage-breakdown">
+          <h3>Combat Contribution Breakdown</h3>
+          <div id="damage-bars" class="damage-bars"></div>
+        </div>
+
+        <div class="summary-actions">
+          <button id="btn-continue-endless" class="secondary-cta hidden">CONTINUE ENDLESS</button>
+          <button id="btn-play-again" class="primary-cta">PLAY AGAIN</button>
+          <button id="btn-back-armory" class="secondary-cta">ARMORY &amp; HEROES</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
