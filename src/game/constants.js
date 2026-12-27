@@ -1,492 +1,569 @@
-// Core balance, definitions, skills, buildings, companions, waves & meta-armory for Cat Survivors
+// Authentic Duck Survival-inspired balance, slot-based map layout, buildings, skills, heroes & waves for Cat Survivors
 
 export const ELEMENTS = {
-  physical: { id: 'physical', label: 'Physical', color: '#e2a93b', icon: '⚔️' },
-  burning:  { id: 'burning',  label: 'Burning',  color: '#f96532', icon: '🔥' },
-  frost:    { id: 'frost',    label: 'Frost',    color: '#38bdf8', icon: '❄️' },
-  lightning:{ id: 'lightning',label: 'Lightning',color: '#facc15', icon: '⚡' },
+  physical:  { id: 'physical',  label: 'Physical',  color: '#f59e0b', icon: '⚔️' },
+  burning:   { id: 'burning',   label: 'Burning',   color: '#f97316', icon: '🔥' },
+  frost:     { id: 'frost',     label: 'Frost',     color: '#38bdf8', icon: '❄️' },
+  lightning: { id: 'lightning', label: 'Lightning', color: '#eab308', icon: '⚡' },
 };
 
-// Highlighted circular build pads laid out symmetrically around the central Camp HQ (0, 0)
-export const BUILD_PADS = [
-  // Inner ring — economy & core support pads (4 pads)
-  { id: 'pad-in-nw', x: -7.5, z: -6.5, ring: 'inner', label: 'Inner Pad NW' },
-  { id: 'pad-in-ne', x:  7.5, z: -6.5, ring: 'inner', label: 'Inner Pad NE' },
-  { id: 'pad-in-sw', x: -7.5, z:  6.5, ring: 'inner', label: 'Inner Pad SW' },
-  { id: 'pad-in-se', x:  7.5, z:  6.5, ring: 'inner', label: 'Inner Pad SE' },
-  // Mid ring — turret, barracks, EMP & engineering pads (4 pads)
-  { id: 'pad-mid-n', x:  0,   z: -12.5, ring: 'mid', label: 'North Defense Pad' },
-  { id: 'pad-mid-s', x:  0,   z:  12.5, ring: 'mid', label: 'South Defense Pad' },
-  { id: 'pad-mid-w', x: -13.5, z: 0,    ring: 'mid', label: 'West Defense Pad' },
-  { id: 'pad-mid-e', x:  13.5, z: 0,    ring: 'mid', label: 'East Defense Pad' },
-  // Outer ring — chokepoint walls, outer turrets & artillery (4 pads)
-  { id: 'pad-out-nw', x: -14, z: -12, ring: 'outer', label: 'Outer Gate NW' },
-  { id: 'pad-out-ne', x:  14, z: -12, ring: 'outer', label: 'Outer Gate NE' },
-  { id: 'pad-out-sw', x: -14, z:  12, ring: 'outer', label: 'Outer Gate SW' },
-  { id: 'pad-out-se', x:  14, z:  12, ring: 'outer', label: 'Outer Gate SE' },
+// Fixed strategic build slots ("light ring positions") positioned along real attack lanes around Campfire HQ
+// Each slot has a pre-assigned structure type, just like Duck Survival / Thronefall!
+export const MAP_SLOTS = [
+  // Central Campfire Sanctuary HQ (built automatically at Lv. 1)
+  { id: 'hq', type: 'hq', x: -2.0, z: 1.5, lane: 'center', startBuilt: true },
+
+  // Economy — Fishery Gold Mines tucked near camp
+  { id: 'mine-1', type: 'goldMine', x: -8.5, z: -2.5, lane: 'west', unlockHqLv: 1 },
+  { id: 'mine-2', type: 'goldMine', x: -8.0, z:  6.8, lane: 'south', unlockHqLv: 1 },
+  { id: 'mine-3', type: 'goldMine', x: -3.5, z:  9.2, lane: 'south', unlockHqLv: 2 },
+
+  // Chokepoint Defenses — Machine Gun / Repeater Turrets flanking the red-arrow attack lanes
+  { id: 'turret-n', type: 'turret', x:  2.2, z: -5.8, lane: 'north', unlockHqLv: 1 },
+  { id: 'turret-e', type: 'turret', x:  6.2, z:  1.2, lane: 'east',  unlockHqLv: 1 },
+  { id: 'turret-s', type: 'turret', x:  3.0, z:  7.8, lane: 'south', unlockHqLv: 1 },
+
+  // Kitten Infantry Camps / Boulder Barracks right beside the chokepoints
+  { id: 'barracks-1', type: 'barracks', x:  3.8, z: -2.0, lane: 'east',  unlockHqLv: 1 },
+  { id: 'barracks-2', type: 'barracks', x: -2.2, z: -7.0, lane: 'north', unlockHqLv: 1 },
+
+  // Sawtooth City Walls blocking the main zombie entry roads
+  { id: 'wall-n', type: 'wall', x:  0.0, z: -8.8, rotY: 0,           lane: 'north', unlockHqLv: 1 },
+  { id: 'wall-e', type: 'wall', x: 10.2, z:  0.2, rotY: Math.PI / 2, lane: 'east',  unlockHqLv: 1 },
+
+  // Advanced Towers — Flame Tower, Mortar Turret & Legend Workshop
+  { id: 'flame-1',    type: 'flameTower', x:  7.4, z: -5.8, lane: 'east',  unlockHqLv: 1 },
+  { id: 'mortar-1',   type: 'mortar',     x: -6.2, z: -6.8, lane: 'north', unlockHqLv: 2 },
+  { id: 'workshop-1', type: 'workshop',   x: -5.8, z:  3.0, lane: 'west',  unlockHqLv: 1 },
 ];
 
+// Enemy spawn lanes with glowing red dashed chevron arrows (> > >) during Day phase!
+export const ATTACK_LANES = {
+  north: {
+    id: 'north',
+    label: 'North Road',
+    spawnX: 0.5,
+    spawnZ: -20.5,
+    waypoints: [
+      { x: 0.5, z: -17.0 },
+      { x: 3.4, z: -10.8 },
+      { x: 0.2, z: -8.5 },
+      { x: -1.0, z: -3.0 },
+    ],
+  },
+  east: {
+    id: 'east',
+    label: 'East Road',
+    spawnX: 20.5,
+    spawnZ: -0.5,
+    waypoints: [
+      { x: 18.0, z: -0.4 },
+      { x: 13.8, z: -0.1 },
+      { x: 9.5,  z: 0.2 },
+      { x: 3.0,  z: 0.8 },
+    ],
+  },
+  south: {
+    id: 'south',
+    label: 'South Ravine',
+    spawnX: 5.5,
+    spawnZ: 20.5,
+    waypoints: [
+      { x: 5.0, z: 17.5 },
+      { x: 3.5, z: 13.0 },
+      { x: 1.8, z: 8.2 },
+      { x: -0.5, z: 4.0 },
+    ],
+  },
+  west: {
+    id: 'west',
+    label: 'West Pines',
+    spawnX: -20.0,
+    spawnZ: -4.5,
+    waypoints: [
+      { x: -17.5, z: -4.0 },
+      { x: -13.0, z: -2.8 },
+      { x: -8.2,  z: -1.2 },
+      { x: -3.5,  z: 0.8 },
+    ],
+  },
+};
+
+// Buildings using Duck Survival's crisp small gold numbers (3–10 gold!) and authentic roles
 export const BUILDINGS = {
   hq: {
     id: 'hq',
-    name: 'Catnip Sanctuary HQ',
+    name: 'Survivor Camp',
+    icon: '🔥',
     category: 'hq',
-    icon: '🏰',
-    desc: 'Heart of your base. Generates Daily Gold each dawn. Protect it at all costs!',
-    maxLevel: 4,
+    desc: 'Warm campfire base that generates Daily Gold each dawn. Upgrading unlocks Mortar & extra Mine!',
+    maxLevel: 3,
     levels: [
-      { cost: 0,   hp: 550,  dailyGold: 35, auraRegen: 2 },
-      { cost: 75,  hp: 850,  dailyGold: 55, auraRegen: 4 },
-      { cost: 130, hp: 1250, dailyGold: 85, auraRegen: 6 },
-      { cost: 210, hp: 1800, dailyGold: 120, auraRegen: 9 },
+      { cost: 0,  hp: 600,  dailyGold: 4, label: 'Campfire Outpost' },
+      { cost: 8,  hp: 1050, dailyGold: 7, label: 'Fortified Command Center' },
+      { cost: 14, hp: 1650, dailyGold: 11, label: 'Nuclear Catnip Bastion' },
     ],
   },
   goldMine: {
     id: 'goldMine',
-    name: 'Fishery Gold Mine',
-    category: 'economy',
+    name: 'Gold Mine',
     icon: '⛏️',
-    desc: 'Provides steady Daily Gold at dawn to snowball your base defenses.',
+    category: 'economy',
+    desc: 'Generates Daily Gold coins at sunrise to rapidly expand your base.',
     maxLevel: 3,
     levels: [
-      { cost: 35,  hp: 180, dailyGold: 35 },
-      { cost: 65,  hp: 280, dailyGold: 65 },
-      { cost: 110, hp: 400, dailyGold: 110 },
+      { cost: 3, hp: 160, dailyGold: 3 },
+      { cost: 6, hp: 260, dailyGold: 6 },
+      { cost: 10, hp: 390, dailyGold: 10 },
     ],
   },
   turret: {
     id: 'turret',
-    name: 'Yarn-Gatling Turret',
-    category: 'defense',
+    name: 'Repeater Turret',
     icon: '🔫',
-    desc: 'High fire-rate long-range turret targeting the nearest wasteland threat.',
+    category: 'defense',
+    desc: 'Rapid-fire turret targeting the nearest zombie with long range and high attack speed.',
     maxLevel: 3,
     levels: [
-      { cost: 40,  hp: 220, damage: 15, fireRate: 2.6, range: 15.5, barrels: 1 },
-      { cost: 75,  hp: 340, damage: 23, fireRate: 3.6, range: 17.5, barrels: 2 },
-      { cost: 130, hp: 480, damage: 34, fireRate: 4.8, range: 19.5, barrels: 3 },
+      { cost: 4,  hp: 240, damage: 16, fireRate: 2.8, range: 13.5 },
+      { cost: 7,  hp: 380, damage: 26, fireRate: 3.9, range: 15.0 },
+      { cost: 11, hp: 560, damage: 40, fireRate: 5.2, range: 16.5 },
     ],
   },
   barracks: {
     id: 'barracks',
-    name: 'Kitten Barracks',
-    category: 'defense',
+    name: 'Kitten Infantry Camp',
     icon: '🛡️',
-    desc: 'Trains 3 resilient Kitten Soldiers to intercept hordes. Lv. 3 spawns Mecha-Golem Cats!',
+    category: 'defense',
+    desc: 'Trains 3 Kitten Soldiers with strong survivability to block & fight zombies. Lv.3 trains Boulder Golems!',
     maxLevel: 3,
     levels: [
-      { cost: 50,  hp: 260, unitCount: 3, unitHp: 110, unitDmg: 14, unitSpeed: 6.5, respawnTime: 7 },
-      { cost: 85,  hp: 380, unitCount: 3, unitHp: 185, unitDmg: 22, unitSpeed: 7.2, respawnTime: 6 },
-      { cost: 145, hp: 540, unitCount: 3, unitHp: 310, unitDmg: 35, unitSpeed: 7.8, respawnTime: 5, isGolem: true },
-    ],
-  },
-  empTower: {
-    id: 'empTower',
-    name: 'EMP Frost Pylon',
-    category: 'tempo',
-    icon: '⚡',
-    desc: 'Emits periodic shock-frost pulses that zap and slow clustered hordes.',
-    maxLevel: 3,
-    levels: [
-      { cost: 55,  hp: 230, damage: 22, interval: 2.8, range: 11.5, slowFactor: 0.55, slowDuration: 2.2 },
-      { cost: 90,  hp: 350, damage: 36, interval: 2.3, range: 13.0, slowFactor: 0.45, slowDuration: 2.8 },
-      { cost: 145, hp: 480, damage: 55, interval: 1.9, range: 14.5, slowFactor: 0.35, slowDuration: 3.2 },
+      { cost: 5,  hp: 280, unitCount: 3, unitHp: 120, unitDmg: 16, unitSpeed: 6.4, respawnTime: 6.5 },
+      { cost: 8,  hp: 420, unitCount: 3, unitHp: 210, unitDmg: 26, unitSpeed: 7.0, respawnTime: 5.5 },
+      { cost: 13, hp: 620, unitCount: 3, unitHp: 380, unitDmg: 42, unitSpeed: 7.2, respawnTime: 5.0, isGolem: true },
     ],
   },
   wall: {
     id: 'wall',
-    name: 'Bastion Gate Wall',
-    category: 'defense',
+    name: 'Sawtooth City Wall',
     icon: '🧱',
-    desc: 'Heavy fortified chokepoint barrier that draws aggro and reflects spike damage.',
+    category: 'defense',
+    desc: 'Heavy spiked chokepoint barricade that funnels hordes and shreds attackers with jagged blades.',
     maxLevel: 3,
     levels: [
-      { cost: 30,  hp: 650,  thorns: 8  },
-      { cost: 55,  hp: 1150, thorns: 16 },
-      { cost: 95,  hp: 1850, thorns: 28 },
+      { cost: 4, hp: 700,  thorns: 12 },
+      { cost: 7, hp: 1250, thorns: 24 },
+      { cost: 11, hp: 2100, thorns: 42 },
     ],
   },
-  nukeMortar: {
-    id: 'nukeMortar',
-    name: 'Catnip Nuke Lab',
+  flameTower: {
+    id: 'flameTower',
+    name: "Dragon's Breath Tower",
+    icon: '🐉',
     category: 'defense',
-    icon: '☢️',
-    desc: 'Engineering silo that drops a devastating nuclear plasma blast every 10 seconds.',
+    desc: 'Blasts sweeping cones of scorching flame that roast clumped zombie swarms.',
     maxLevel: 3,
     levels: [
-      { cost: 95,  hp: 250, damage: 135, interval: 10.5, radius: 6.2, range: 26 },
-      { cost: 145, hp: 370, damage: 230, interval: 9.0,  radius: 7.4, range: 28 },
-      { cost: 220, hp: 520, damage: 370, interval: 7.5,  radius: 8.8, range: 30 },
+      { cost: 6,  hp: 260, damage: 26, interval: 1.35, range: 10.5, aoe: 3.6 },
+      { cost: 9,  hp: 400, damage: 44, interval: 1.15, range: 11.8, aoe: 4.3 },
+      { cost: 14, hp: 580, damage: 72, interval: 0.95, range: 13.0, aoe: 5.0 },
+    ],
+  },
+  mortar: {
+    id: 'mortar',
+    name: 'Mortar Turret',
+    icon: '💣',
+    category: 'defense',
+    desc: 'Wide-bore artillery cannon firing massive explosive shells into dense enemy packs.',
+    maxLevel: 3,
+    levels: [
+      { cost: 7,  hp: 260, damage: 95,  interval: 4.8, range: 22, radius: 4.6 },
+      { cost: 11, hp: 390, damage: 165, interval: 4.1, range: 24, radius: 5.4 },
+      { cost: 16, hp: 560, damage: 270, interval: 3.4, range: 26, radius: 6.4 },
+    ],
+  },
+  workshop: {
+    id: 'workshop',
+    name: 'Legend Workshop',
+    icon: '⚒️',
+    category: 'support',
+    desc: 'Arcane frost-anvil forge that drops glowing Combat Buff Orbs (Frenzy, Heal, Freeze) during battle!',
+    maxLevel: 3,
+    levels: [
+      { cost: 6,  hp: 240, dropInterval: 9.5,  buffPower: 1.0 },
+      { cost: 10, hp: 370, dropInterval: 7.5,  buffPower: 1.35 },
+      { cost: 15, hp: 520, dropInterval: 5.8,  buffPower: 1.75 },
     ],
   },
 };
 
-export const BUILDABLE_IDS = ['goldMine', 'turret', 'barracks', 'empTower', 'wall', 'nukeMortar'];
-
-// 8 Roguelike Skills — Lv 1..6 (Lv 6 = Awakened Evolution!)
+// 8 Iconic Duck Survival Skills (Cat-themed!) with 5-Star Progression + Lv. 6 Awakened Evolution
 export const SKILLS = {
-  dualClaws: {
-    id: 'dualClaws',
-    name: 'Dual Paw Blasters',
+  dualGuns: {
+    id: 'dualGuns',
+    name: 'Dual Paw Guns',
+    slotType: 'attack',
     element: 'physical',
     icon: '🔫',
     maxLevel: 6,
-    desc: 'Boosts your primary blaster fire rate & adds multi-shot volleys.',
+    hot: true,
+    desc: 'Rapid Fire with Dual Paw Guns, firing extra multi-shot volleys.',
     evolvedName: 'HYPER GATLING PAWS',
-    evolvedDesc: 'Fires 4-round piercing plasma bursts at blazing speed!',
     levelStats: [
-      { shots: 2, fireRateMult: 1.15, dmgMult: 1.05, summary: '2 shots, +15% fire rate' },
-      { shots: 2, fireRateMult: 1.30, dmgMult: 1.15, summary: '+30% fire rate, +15% dmg' },
-      { shots: 3, fireRateMult: 1.40, dmgMult: 1.22, summary: '3-way volley, +40% fire rate' },
-      { shots: 3, fireRateMult: 1.55, dmgMult: 1.35, summary: '+55% fire rate, +35% dmg' },
-      { shots: 4, fireRateMult: 1.70, dmgMult: 1.48, summary: '4-way volley, +70% fire rate' },
-      { shots: 4, fireRateMult: 2.00, dmgMult: 1.75, pierce: 2, summary: 'AWAKENED: Piercing 4-burst hyper-fire!' },
+      { shots: 2, fireRateMult: 1.20, dmgMult: 1.05, cardText: 'Rapid Fire with Dual Guns (+1 bullet)' },
+      { shots: 2, fireRateMult: 1.38, dmgMult: 1.18, cardText: 'Attack Speed +38%, Bullet DMG +18%' },
+      { shots: 3, fireRateMult: 1.50, dmgMult: 1.28, cardText: 'Fire 3-Way Spread Volley!' },
+      { shots: 3, fireRateMult: 1.68, dmgMult: 1.42, cardText: 'Attack Speed +68%, Bullet DMG +42%' },
+      { shots: 4, fireRateMult: 1.85, dmgMult: 1.58, cardText: 'Fire 4-Way Bullet Storm!' },
+      { shots: 4, fireRateMult: 2.15, dmgMult: 1.85, pierce: 2, cardText: 'AWAKENED: Piercing 4-Barrel Gatling!' },
     ],
   },
-  flameStrike: {
-    id: 'flameStrike',
-    name: 'Flame Strike',
+  focusingLaser: {
+    id: 'focusingLaser',
+    name: 'Focusing Laser',
+    slotType: 'attack',
+    element: 'lightning',
+    icon: '☄️',
+    maxLevel: 6,
+    hot: true,
+    desc: 'Sustained single-target Laser ATK that deals Energy Damage, prioritizing Elite targets.',
+    evolvedName: 'ION EXPLOSION BEAM',
+    levelStats: [
+      { damage: 64,  cooldown: 2.8, width: 0.45, cardText: 'Sustained Laser beam prioritizing Boss/Elite targets' },
+      { damage: 92,  cooldown: 2.5, width: 0.55, cardText: 'Laser DMG +45%, Cooldown reduced' },
+      { damage: 128, cooldown: 2.2, width: 0.65, cardText: 'High-energy piercing beam (128 DMG)' },
+      { damage: 170, cooldown: 1.9, width: 0.78, cardText: 'Boss-melter laser (170 DMG)' },
+      { damage: 225, cooldown: 1.6, width: 0.90, cardText: 'Ultra-rapid ion beam (225 DMG)' },
+      { damage: 310, cooldown: 1.3, width: 1.15, explode: true, cardText: 'AWAKENED: Every laser hit triggers an explosion!' },
+    ],
+  },
+  wrathOfFlames: {
+    id: 'wrathOfFlames',
+    name: 'Wrath of Flames',
+    slotType: 'attack',
     element: 'burning',
     icon: '🔥',
     maxLevel: 6,
-    desc: 'Calls down searing fire pillars on enemy clusters, burning targets.',
-    evolvedName: 'INFERNO CATACLYSM',
-    evolvedDesc: 'Chain-triggers double solar pillars that leave molten pools!',
+    hot: false,
+    desc: 'Calls down blazing Flame Pillars & fiery arrows onto zombie clusters.',
+    evolvedName: 'SOLAR INFERNO',
     levelStats: [
-      { count: 1, damage: 45,  radius: 2.8, cooldown: 3.2, summary: '1 fire pillar (45 dmg)' },
-      { count: 2, damage: 58,  radius: 3.0, cooldown: 2.9, summary: '2 pillars (58 dmg)' },
-      { count: 2, damage: 76,  radius: 3.3, cooldown: 2.6, summary: 'Bigger blast (76 dmg)' },
-      { count: 3, damage: 94,  radius: 3.5, cooldown: 2.4, summary: '3 pillars (94 dmg)' },
-      { count: 4, damage: 115, radius: 3.8, cooldown: 2.1, summary: '4 pillars (115 dmg)' },
-      { count: 5, damage: 155, radius: 4.4, cooldown: 1.8, chain: true, summary: 'AWAKENED: 5 massive inferno pillars!' },
+      { count: 2, damage: 46,  radius: 2.9, cooldown: 2.8, cardText: 'Call 2 Flame Strikes dealing Burning AoE DMG' },
+      { count: 3, damage: 62,  radius: 3.1, cooldown: 2.5, cardText: 'Flame Strikes +1, Burning DMG increased' },
+      { count: 3, damage: 82,  radius: 3.4, cooldown: 2.3, cardText: 'Larger blast radius & 82 Burning DMG' },
+      { count: 4, damage: 105, radius: 3.7, cooldown: 2.0, cardText: '4 Flame Strikes across the horde' },
+      { count: 5, damage: 135, radius: 4.0, cooldown: 1.8, cardText: '5 blistering Flame Strikes (135 DMG)' },
+      { count: 6, damage: 185, radius: 4.5, cooldown: 1.5, cardText: 'AWAKENED: 6 massive Solar Inferno pillars!' },
     ],
   },
-  focusedLaser: {
-    id: 'focusedLaser',
-    name: 'Focused Laser',
+  lightningChain: {
+    id: 'lightningChain',
+    name: 'Lightning Chain',
+    slotType: 'attack',
     element: 'lightning',
-    icon: '🔦',
+    icon: '⚡',
     maxLevel: 6,
-    desc: 'Fires a piercing boss-melting beam locked onto the toughest foe.',
-    evolvedName: 'ION ANNIHILATOR BEAM',
-    evolvedDesc: 'Superheated twin beam that detonates explosive shockwaves on hit!',
+    hot: false,
+    desc: 'Unleash Lightning Chains that bounce 3+ times, dealing Lightning Damage.',
+    evolvedName: 'THUNDERSTORM ARC',
     levelStats: [
-      { damage: 52,  cooldown: 3.4, width: 0.45, summary: 'Piercing beam (52 dmg)' },
-      { damage: 74,  cooldown: 3.0, width: 0.55, summary: 'Stronger beam (74 dmg)' },
-      { damage: 102, cooldown: 2.7, width: 0.65, summary: 'Faster recharge (102 dmg)' },
-      { damage: 135, cooldown: 2.4, width: 0.75, summary: 'Heavy boss damage (135 dmg)' },
-      { damage: 175, cooldown: 2.1, width: 0.85, summary: 'Rapid ion beam (175 dmg)' },
-      { damage: 240, cooldown: 1.7, width: 1.10, explode: true, summary: 'AWAKENED: Explosive boss-melter beam!' },
+      { count: 1, bounces: 3, damage: 34, cooldown: 2.1, cardText: 'Unleash 1 Lightning Chain that bounces 3 times' },
+      { count: 1, bounces: 4, damage: 48, cooldown: 1.9, cardText: 'Bounces 4 times, Lightning DMG +40%' },
+      { count: 2, bounces: 4, damage: 60, cooldown: 1.7, cardText: 'Unleash 2 simultaneous Lightning Chains' },
+      { count: 2, bounces: 5, damage: 78, cooldown: 1.5, cardText: '5 bounces per chain (78 DMG)' },
+      { count: 3, bounces: 5, damage: 98, cooldown: 1.35, cardText: '3 Lightning Chains frying swarms' },
+      { count: 3, bounces: 7, damage: 135, cooldown: 1.1, cardText: 'AWAKENED: 7-bounce Thunderstorm Arcs!' },
+    ],
+  },
+  angryKitten: {
+    id: 'angryKitten',
+    name: 'Angry Kitten',
+    slotType: 'attack',
+    element: 'lightning',
+    icon: '🐱',
+    maxLevel: 6,
+    hot: true,
+    desc: 'Summons Angry Kitten Soldier(s) to fight, dealing Lightning Damage.',
+    evolvedName: 'THUNDERCLAW SQUAD',
+    levelStats: [
+      { count: 1, damage: 30, cooldown: 1.4, chains: 2, cardText: 'Summons 1 Angry Kitten Soldier dealing Lightning DMG' },
+      { count: 2, damage: 40, cooldown: 1.3, chains: 2, cardText: 'Summons 2 Angry Kittens!' },
+      { count: 2, damage: 54, cooldown: 1.15, chains: 3, cardText: '3-target lightning zaps (54 DMG)' },
+      { count: 3, damage: 68, cooldown: 1.0, chains: 3, cardText: 'Summons 3 Angry Kittens!' },
+      { count: 4, damage: 86, cooldown: 0.9, chains: 3, cardText: '4 Angry Kittens patrolling & zapping!' },
+      { count: 5, damage: 118, cooldown: 0.72, chains: 4, cardText: 'AWAKENED: 5 supercharged Thunderclaw Kittens!' },
     ],
   },
   freezingIcicle: {
     id: 'freezingIcicle',
     name: 'Freezing Icicle',
+    slotType: 'defense',
     element: 'frost',
     icon: '❄️',
     maxLevel: 6,
-    desc: 'Launches piercing frost spears that chill and briefly freeze zombies.',
-    evolvedName: 'GLACIAL BARRAGE',
-    evolvedDesc: 'Fires a 7-shard frost nova that shatters frozen targets!',
+    hot: false,
+    desc: 'Launch Freezing Icicles, dealing Frost damage and Freezing enemies for 2s.',
+    evolvedName: 'GLACIAL SHATTER',
     levelStats: [
-      { count: 2, damage: 28, cooldown: 2.8, freeze: 0.8, summary: '2 frost spears (chill + freeze)' },
-      { count: 3, damage: 38, cooldown: 2.6, freeze: 1.0, summary: '3 spears (38 dmg)' },
-      { count: 4, damage: 48, cooldown: 2.4, freeze: 1.2, summary: '4 spears (48 dmg)' },
-      { count: 5, damage: 60, cooldown: 2.1, freeze: 1.4, summary: '5 spears (60 dmg)' },
-      { count: 6, damage: 74, cooldown: 1.9, freeze: 1.6, summary: '6 spears (74 dmg)' },
-      { count: 7, damage: 100, cooldown: 1.5, freeze: 2.0, shatter: true, summary: 'AWAKENED: 7-shard shattering frost nova!' },
+      { count: 2, damage: 30, cooldown: 2.5, freeze: 1.4, cardText: 'Launch 2 Freezing Icicles that [Freeze] enemies' },
+      { count: 3, damage: 42, cooldown: 2.3, freeze: 1.6, cardText: 'Launch 3 Icicles, Freeze duration +0.2s' },
+      { count: 4, damage: 54, cooldown: 2.1, freeze: 1.8, cardText: 'Launch 4 piercing Icicles (54 DMG)' },
+      { count: 5, damage: 68, cooldown: 1.85, freeze: 2.0, cardText: '5 Icicles locking down zombies for 2.0s' },
+      { count: 6, damage: 85, cooldown: 1.65, freeze: 2.2, cardText: '6 Icicles with rapid recharge' },
+      { count: 8, damage: 115, cooldown: 1.35, freeze: 2.5, cardText: 'AWAKENED: 8-shard Glacial Frost Nova!' },
     ],
   },
-  meteorShower: {
-    id: 'meteorShower',
-    name: 'Meteor Yarn-Bomb',
+  meteorStrike: {
+    id: 'meteorStrike',
+    name: 'Meteor Strike',
+    slotType: 'attack',
     element: 'burning',
-    icon: '☄️',
+    icon: '🌠',
     maxLevel: 6,
-    desc: 'Drops flaming meteors from the sky dealing massive area damage.',
-    evolvedName: 'STARFALL APOCALYPSE',
-    evolvedDesc: 'Rains giant meteors leaving scorching magma craters!',
+    hot: false,
+    desc: 'Drops flaming meteors from above with massive explosion radius.',
+    evolvedName: 'STARFALL CATACLYSM',
     levelStats: [
-      { count: 1, damage: 70,  radius: 3.4, cooldown: 4.2, summary: '1 meteor (70 AoE dmg)' },
-      { count: 2, damage: 90,  radius: 3.7, cooldown: 3.9, summary: '2 meteors (90 dmg)' },
-      { count: 2, damage: 118, radius: 4.1, cooldown: 3.5, summary: 'Wider blast (118 dmg)' },
-      { count: 3, damage: 145, radius: 4.4, cooldown: 3.2, summary: '3 meteors (145 dmg)' },
-      { count: 4, damage: 175, radius: 4.8, cooldown: 2.9, summary: '4 meteors (175 dmg)' },
-      { count: 5, damage: 230, radius: 5.5, cooldown: 2.5, crater: true, summary: 'AWAKENED: 5 giant magma meteors!' },
+      { count: 1, damage: 80,  radius: 3.5, cooldown: 3.8, cardText: 'Drop 1 blazing Meteor (80 AoE DMG)' },
+      { count: 2, damage: 102, radius: 3.8, cooldown: 3.5, cardText: 'Drop 2 Meteors with wider blast' },
+      { count: 2, damage: 132, radius: 4.2, cooldown: 3.1, cardText: 'Heavier impact (132 AoE DMG)' },
+      { count: 3, damage: 164, radius: 4.5, cooldown: 2.8, cardText: '3 Meteors crushing incoming lanes' },
+      { count: 4, damage: 200, radius: 4.9, cooldown: 2.5, cardText: '4 Meteors raining down rapidly' },
+      { count: 5, damage: 265, radius: 5.6, cooldown: 2.1, cardText: 'AWAKENED: 5 giant Starfall Meteors!' },
     ],
   },
-  spinningBlade: {
-    id: 'spinningBlade',
-    name: 'Spinning Saw Discs',
+  alloyArmor: {
+    id: 'alloyArmor',
+    name: 'Alloy Armor',
+    slotType: 'defense',
     element: 'physical',
-    icon: '⚙️',
+    icon: '🛡️',
     maxLevel: 6,
-    desc: 'Orbiting razor discs whirl around your Cat, shredding close swarms.',
-    evolvedName: 'PHANTOM CYCLONE BLADES',
-    evolvedDesc: '6 blazing high-speed blades with expanded radius and knockback!',
+    hot: false,
+    desc: 'Boosts Hero & Camp HQ Max HP, grants HP regen, and orbits protective Saw Blades.',
+    evolvedName: 'TITAN AEGIS',
     levelStats: [
-      { count: 2, damage: 18, radius: 3.1, speed: 3.2, summary: '2 orbiting blades' },
-      { count: 3, damage: 24, radius: 3.3, speed: 3.6, summary: '3 orbiting blades' },
-      { count: 3, damage: 34, radius: 3.6, speed: 4.0, summary: 'Faster & sharper (34 dmg)' },
-      { count: 4, damage: 44, radius: 3.8, speed: 4.4, summary: '4 orbiting blades' },
-      { count: 5, damage: 56, radius: 4.1, speed: 4.8, summary: '5 orbiting blades' },
-      { count: 6, damage: 78, radius: 4.8, speed: 6.0, knockback: true, summary: 'AWAKENED: 6 cyclone knockback blades!' },
-    ],
-  },
-  angryKittens: {
-    id: 'angryKittens',
-    name: 'Angry Volt Kittens',
-    element: 'lightning',
-    icon: '🐱',
-    maxLevel: 6,
-    desc: 'Summons electric mini-cat drones that hunt zombies with chain lightning!',
-    evolvedName: 'THUNDERCLAW SQUADRON',
-    evolvedDesc: '4 supercharged cyber-kittens zapping 3 enemies per arc!',
-    levelStats: [
-      { count: 1, damage: 26, cooldown: 1.6, chains: 1, summary: '1 Volt Kitten drone' },
-      { count: 2, damage: 34, cooldown: 1.45, chains: 2, summary: '2 drones, 2-target arc' },
-      { count: 2, damage: 46, cooldown: 1.3, chains: 2, summary: 'Stronger arcs (46 dmg)' },
-      { count: 3, damage: 58, cooldown: 1.15, chains: 2, summary: '3 Volt Kitten drones' },
-      { count: 3, damage: 74, cooldown: 1.0, chains: 3, summary: '3-target chain lightning' },
-      { count: 4, damage: 98, cooldown: 0.8, chains: 4, summary: 'AWAKENED: 4 thunder-chain drones!' },
-    ],
-  },
-  alloyCollar: {
-    id: 'alloyCollar',
-    name: 'Alloy Survivor Collar',
-    element: 'physical',
-    icon: '💎',
-    maxLevel: 6,
-    desc: 'Fortifies Cat & Camp HQ max health and grants steady HP regeneration.',
-    evolvedName: 'AEGIS TITANIUM CORE',
-    evolvedDesc: '+150% Max HP, rapid regen, and periodic base repair pulses!',
-    levelStats: [
-      { hpBonus: 45,  regen: 2.5, hqBonus: 120, summary: '+45 Cat HP, +120 HQ HP, regen' },
-      { hpBonus: 95,  regen: 4.5, hqBonus: 240, summary: '+95 Cat HP, +240 HQ HP' },
-      { hpBonus: 150, regen: 7.0, hqBonus: 380, summary: '+150 Cat HP, +380 HQ HP' },
-      { hpBonus: 215, regen: 9.5, hqBonus: 540, summary: '+215 Cat HP, +540 HQ HP' },
-      { hpBonus: 290, regen: 12.5, hqBonus: 720, summary: '+290 Cat HP, +720 HQ HP' },
-      { hpBonus: 420, regen: 18.0, hqBonus: 1000, hqRegen: 10, summary: 'AWAKENED: Fortress HP + HQ auto-repair!' },
+      { hpBonus: 80,  hqBonus: 150, regen: 4,  blades: 2, bladeDmg: 22, cardText: '+80 Hero HP, +150 Camp HP & 2 Guard Blades' },
+      { hpBonus: 160, hqBonus: 300, regen: 7,  blades: 3, bladeDmg: 30, cardText: '+160 HP, 3 Guard Blades & faster Regen' },
+      { hpBonus: 250, hqBonus: 480, regen: 10, blades: 3, bladeDmg: 42, cardText: '+250 HP, +480 Camp HP (42 Blade DMG)' },
+      { hpBonus: 360, hqBonus: 680, regen: 14, blades: 4, bladeDmg: 56, cardText: '4 Orbiting Guard Blades + Fortress HP' },
+      { hpBonus: 490, hqBonus: 920, regen: 18, blades: 5, bladeDmg: 74, cardText: '5 Guard Blades + Rapid Regeneration' },
+      { hpBonus: 680, hqBonus: 1300, regen: 26, blades: 6, bladeDmg: 105, hqRegen: 12, cardText: 'AWAKENED: 6 Cyclone Blades + Camp Auto-Repair!' },
     ],
   },
 };
 
 export const SKILL_IDS = Object.keys(SKILLS);
 
-// 4 Playable Companion Cat Heroes (inspired by Duck Survival Hero Bonds & Elemental Synergies)
-export const COMPANIONS = [
+// 4 Chibi Cat Heroes (deploy 2 in battle, just like Duck Survival's 2 active battlefield heroes!)
+export const HEROES = [
   {
-    id: 'ember',
+    id: 'cole',
     name: 'Ember',
-    title: 'Pyro Rocket Cat',
+    role: 'Pyro Rocket Cat',
+    rarity: 'MYTH',
     element: 'burning',
-    color: '#ff6b35',
-    furColor: 0xe66735,
-    accentColor: 0xffc857,
-    abilityName: 'Blaze Rocket',
-    desc: 'Launches explosive fireballs every 2.2s and boosts all Burning skills by +25%.',
+    color: '#f97316',
+    furColor: 0xf97316,
+    accentColor: 0xfef08a,
+    desc: 'Fires explosive Pyro Rockets every 2.0s. Bond: +25% Burning Skill DMG.',
     unlockCost: 0,
   },
   {
-    id: 'frostpaw',
+    id: 'mir',
     name: 'Frostpaw',
-    title: 'Polar Commander',
+    role: 'Polar Commander',
+    rarity: 'LEGEND',
     element: 'frost',
     color: '#38bdf8',
-    furColor: 0xcbe8f6,
+    furColor: 0xe0f2fe,
     accentColor: 0x38bdf8,
-    abilityName: 'Cryo Pulse',
-    desc: 'Unleashes freezing shockwaves that slow hordes and boosts Frost skills by +25%.',
+    desc: 'Casts Cryo Nova freezing hordes. Bond: +25% Frost Skill DMG.',
     unlockCost: 0,
   },
   {
-    id: 'volt',
+    id: 'bell',
     name: 'Volt',
-    title: 'Raging Thunder',
+    role: 'Raging Thunder',
+    rarity: 'LEGEND',
     element: 'lightning',
     color: '#facc15',
-    furColor: 0x4b5563,
+    furColor: 0x475569,
     accentColor: 0xfacc15,
-    abilityName: 'Arc Storm',
-    desc: 'Calls rapid chain-lightning strikes on elites and boosts Lightning skills by +25%.',
-    unlockCost: 120,
+    desc: 'Zaps elites with rapid Arc Lightning. Bond: +25% Lightning Skill DMG.',
+    unlockCost: 100,
   },
   {
-    id: 'aegis',
+    id: 'eric',
     name: 'Aegis',
-    title: 'Medic Guardian',
+    role: 'Medic Guardian',
+    rarity: 'EPIC',
     element: 'physical',
-    color: '#34d399',
-    furColor: 0xf4ece1,
-    accentColor: 0x34d399,
-    abilityName: 'Sanctuary Heal',
-    desc: 'Restores Cat & Camp HQ HP every 4s (counter to Nurse Boss lasers!) +25% Physical dmg.',
-    unlockCost: 120,
+    color: '#22c55e',
+    furColor: 0xfef3c7,
+    accentColor: 0x22c55e,
+    desc: 'Heals Hero & Camp HQ every 3.8s (counters Nurse Boss lasers!). Bond: +25% Physical DMG.',
+    unlockCost: 100,
   },
 ];
 
-// Permanent Gear Armory upgrades (saved in localStorage)
-export const ARMORY_ITEMS = [
-  {
-    id: 'weapon',
-    name: 'Plasma Claws',
-    icon: '🔫',
-    desc: '+14% Cat & Skill Damage per tier',
-    maxLevel: 5,
-    baseCost: 50,
-    costStep: 55,
-  },
-  {
-    id: 'armor',
-    name: 'Kevlar Fur Vest',
-    icon: '🦺',
-    desc: '+28 Cat Max HP & +80 HQ HP per tier',
-    maxLevel: 5,
-    baseCost: 45,
-    costStep: 50,
-  },
-  {
-    id: 'collar',
-    name: 'Golden Bell Collar',
-    icon: '🪙',
-    desc: '+18 Starting Gold & +10% XP Gain per tier',
-    maxLevel: 5,
-    baseCost: 55,
-    costStep: 60,
-  },
-  {
-    id: 'boots',
-    name: 'Turbo Paw Boots',
-    icon: '👟',
-    desc: '+8% Move Speed & Faster Titan Charge per tier',
-    maxLevel: 5,
-    baseCost: 40,
-    costStep: 45,
-  },
+// 6 Gear Slots (matching Duck Survival Gear UI!)
+export const GEAR_SLOTS = [
+  { id: 'weapon', name: 'Paw Rifle',    icon: '🔫', bonusText: '+14% ATK',           baseCost: 45, step: 50, maxLevel: 6 },
+  { id: 'helmet', name: 'Tactical Cap', icon: '🪖', bonusText: '+40 Hero HP',        baseCost: 40, step: 45, maxLevel: 6 },
+  { id: 'armor',  name: 'Flak Vest',    icon: '🦺', bonusText: '+100 Camp HP',       baseCost: 45, step: 50, maxLevel: 6 },
+  { id: 'gloves', name: 'Trigger Paws', icon: '🧤', bonusText: '+8% Fire Rate',      baseCost: 50, step: 55, maxLevel: 6 },
+  { id: 'collar', name: 'Lucky Bell',   icon: '🔔', bonusText: '+2 Start Gold',      baseCost: 55, step: 65, maxLevel: 5 },
+  { id: 'boots',  name: 'Sprint Boots', icon: '👟', bonusText: '+7% Move & Titan',   baseCost: 40, step: 45, maxLevel: 6 },
 ];
 
-// Enemy templates
+// Cartoon Chibi Zombie Horde templates (dense swarms just like Duck Survival!)
 export const ENEMIES = {
-  mutatedRat: {
-    id: 'mutatedRat',
-    name: 'Mutated Rat',
-    hp: 36,
-    speed: 4.3,
+  walkerZombie: {
+    id: 'walkerZombie',
+    name: 'Wasteland Zombie',
+    hp: 34,
+    speed: 3.9,
     damage: 10,
-    gold: 2,
     xp: 12,
-    radius: 0.72,
-    color: 0x6c8a4b,
-    scale: 0.95,
+    radius: 0.62,
+    skinColor: 0x76b041,
+    shirtColor: 0x5c677d,
+    scale: 0.92,
   },
-  scrapHound: {
-    id: 'scrapHound',
-    name: 'Scrap Hound',
-    hp: 78,
-    speed: 5.5,
+  runnerZombie: {
+    id: 'runnerZombie',
+    name: 'Sprinter Ghoul',
+    hp: 46,
+    speed: 5.4,
+    damage: 13,
+    xp: 16,
+    radius: 0.6,
+    skinColor: 0x8ac926,
+    shirtColor: 0xc94a38,
+    scale: 0.88,
+  },
+  coneZombie: {
+    id: 'coneZombie',
+    name: 'Helmeted Raider',
+    hp: 92,
+    speed: 3.5,
     damage: 16,
-    gold: 4,
     xp: 22,
-    radius: 0.9,
-    color: 0x9e5b3e,
-    scale: 1.15,
+    radius: 0.72,
+    skinColor: 0x6a994e,
+    shirtColor: 0x3a5a40,
+    hasHelmet: true,
+    scale: 1.05,
   },
-  cyberCrow: {
-    id: 'cyberCrow',
-    name: 'Cyber Crow',
-    hp: 52,
-    speed: 6.8,
-    damage: 14,
-    gold: 3,
-    xp: 18,
-    radius: 0.75,
-    color: 0x3b4859,
-    scale: 1.0,
-  },
-  plagueBrute: {
-    id: 'plagueBrute',
-    name: 'Plague Brute',
-    hp: 210,
-    speed: 2.9,
+  bruteZombie: {
+    id: 'bruteZombie',
+    name: 'Toxic Juggernaut',
+    hp: 250,
+    speed: 2.5,
     damage: 28,
-    gold: 8,
     xp: 45,
-    radius: 1.3,
-    color: 0x526b3d,
-    scale: 1.55,
+    radius: 1.15,
+    skinColor: 0x4f772d,
+    shirtColor: 0x3b2f2f,
+    isBrute: true,
+    scale: 1.48,
   },
-  bossNurseRat: {
-    id: 'bossNurseRat',
-    name: 'PLAGUE NURSE RAT',
+  bossNurse: {
+    id: 'bossNurse',
+    name: 'PLAGUE NURSE BOSS',
     isBoss: true,
     bossPattern: 'laser',
-    hp: 1550,
-    speed: 2.8,
-    damage: 34,
-    gold: 60,
+    hp: 1750,
+    speed: 2.6,
+    damage: 38,
     xp: 180,
-    radius: 2.1,
-    color: 0xd94b62,
-    scale: 2.35,
+    radius: 1.85,
+    skinColor: 0x86c166,
+    shirtColor: 0xf8fafc,
+    scale: 2.15,
   },
-  bossScrapGolem: {
-    id: 'bossScrapGolem',
-    name: 'SCRAP JUGGERNAUT',
+  bossButcher: {
+    id: 'bossButcher',
+    name: 'WASTELAND BUTCHER',
     isBoss: true,
     bossPattern: 'slam',
-    hp: 3200,
-    speed: 2.5,
-    damage: 45,
-    gold: 95,
-    xp: 260,
-    radius: 2.4,
-    color: 0xc26d2d,
-    scale: 2.6,
+    hp: 3400,
+    speed: 2.4,
+    damage: 48,
+    xp: 280,
+    radius: 2.1,
+    skinColor: 0x5f8d3e,
+    shirtColor: 0x991b1b,
+    scale: 2.4,
   },
-  bossApexHound: {
-    id: 'bossApexHound',
-    name: 'APEX WASTELAND HOUND',
+  bossOverlord: {
+    id: 'bossOverlord',
+    name: 'DOOMSDAY TITAN ZOMBIE',
     isBoss: true,
     bossPattern: 'hybrid',
-    hp: 5400,
-    speed: 3.3,
-    damage: 52,
-    gold: 150,
-    xp: 400,
-    radius: 2.6,
-    color: 0xb52b2b,
-    scale: 2.8,
+    hp: 5600,
+    speed: 2.9,
+    damage: 56,
+    xp: 420,
+    radius: 2.3,
+    skinColor: 0x4a7c2c,
+    shirtColor: 0x7c2d12,
+    scale: 2.6,
   },
 };
 
+/**
+ * Returns the exact multi-lane wave plan for Night N, so Day Phase can show
+ * red dashed chevron arrows & exact enemy-count badges on the lanes being attacked!
+ */
 export function getWaveConfig(night) {
-  const scale = 1 + (night - 1) * 0.24 + Math.max(0, night - 10) * 0.35;
-  const duration = Math.min(48, 26 + night * 2.2);
+  const hpScale = 1 + (night - 1) * 0.25 + Math.max(0, night - 10) * 0.38;
+  const dmgScale = 1 + (night - 1) * 0.14;
+
   let boss = null;
-  if (night === 3) boss = 'bossNurseRat';
-  else if (night === 6) boss = 'bossScrapGolem';
-  else if (night === 10) boss = 'bossApexHound';
+  if (night === 3) boss = 'bossNurse';
+  else if (night === 6) boss = 'bossButcher';
+  else if (night === 10) boss = 'bossOverlord';
   else if (night > 10 && night % 3 === 0) {
-    const cycle = ['bossNurseRat', 'bossScrapGolem', 'bossApexHound'];
+    const cycle = ['bossNurse', 'bossButcher', 'bossOverlord'];
     boss = cycle[((night / 3) | 0) % cycle.length];
   }
 
-  const pool = ['mutatedRat'];
-  if (night >= 2) pool.push('scrapHound');
-  if (night >= 4) pool.push('cyberCrow');
-  if (night >= 5) pool.push('plagueBrute');
+  // Decide which lanes are active this night (1 lane on Night 1, 2 lanes on Night 2-3, 3-4 lanes later!)
+  const laneOrder = ['north', 'east', 'south', 'west'];
+  const activeLaneCount = night === 1 ? 2 : night <= 3 ? 2 : night <= 6 ? 3 : 4;
+  const activeLanes = [];
+  for (let i = 0; i < activeLaneCount; i++) {
+    const laneId = laneOrder[(i + (night > 2 ? (night - 1) % 2 : 0)) % laneOrder.length];
+    if (!activeLanes.includes(laneId)) activeLanes.push(laneId);
+  }
 
-  const totalEnemies = Math.round(18 + night * 9);
-  const spawnInterval = Math.max(0.28, 1.25 - night * 0.085);
+  const totalEnemies = Math.round(24 + night * 12);
+  const perLaneCounts = {};
+  let left = totalEnemies;
+  activeLanes.forEach((laneId, idx) => {
+    const share = idx === activeLanes.length - 1 ? left : Math.round(totalEnemies / activeLanes.length);
+    perLaneCounts[laneId] = share;
+    left -= share;
+  });
+
+  const pool = ['walkerZombie'];
+  if (night >= 2) pool.push('runnerZombie');
+  if (night >= 3) pool.push('coneZombie');
+  if (night >= 5) pool.push('bruteZombie');
 
   return {
     night,
-    duration,
-    hpScale: scale,
-    dmgScale: 1 + (night - 1) * 0.14,
+    hpScale,
+    dmgScale,
     totalEnemies,
-    spawnInterval,
-    pool,
+    activeLanes,
+    perLaneCounts,
+    bossLane: activeLanes[0],
     boss,
+    pool,
+    spawnInterval: Math.max(0.22, 0.78 - night * 0.055),
+    durationLimit: 45 + night * 3,
   };
 }

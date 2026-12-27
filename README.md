@@ -1,31 +1,37 @@
 # Cat Survivors
 
-A browser-playable 3D Three.js roguelike base-defense and horde survival shooter inspired by **Duck Survival** (*build by day, defend by night*).
+A browser-playable 3D Three.js chibi roguelike base-defense and horde survival shooter faithfully inspired by **Duck Survival** (*Build by Day, Shoot by Night*).
 
-## Gameplay Concept
+## Gameplay & Design
 
-- **Build by Day**: Explore your sunlit wasteland camp around the **Catnip Sanctuary HQ**. Walk onto or click glowing build pads to construct and upgrade economy and defensive structures using Gold:
-  - **Fishery Gold Mine** — Generates steady Daily Gold every dawn.
-  - **Yarn-Gatling Turret** — Rapid-fire long-range defense targeting the nearest threat.
-  - **Kitten Barracks** — Trains 3 resilient Kitten Soldiers to intercept hordes (upgrades to Mecha-Golem Cats at Lv. 3!).
-  - **EMP Frost Pylon** — Emits periodic shock-frost waves that zap and slow swarms.
-  - **Bastion Gate Wall** — High-HP chokepoint barrier with thorns spike reflection.
-  - **Catnip Nuke Lab** — Drops devastating catnip-plasma bombs onto enemy clusters.
-- **Defend by Night**: Trigger dusk and survive waves of mutated wasteland foes (**Mutated Rats**, **Scrap Hounds**, **Cyber Crows**, **Plague Brutes**) and multi-phase **Bosses** — including the sweeping-laser **Plague Nurse Rat** (Night 3), **Scrap Juggernaut** (Night 6), and **Apex Wasteland Hound** (Night 10), plus Endless Mode!
-- **Roguelike Skill Draft & Lv. 6 Awakened Evolutions**: Collect magnetized XP gems to draft from 8 skills (**Dual Paw Blasters**, **Flame Strike**, **Focused Laser**, **Freezing Icicle**, **Meteor Yarn-Bomb**, **Spinning Saw Discs**, **Angry Volt Kittens**, **Alloy Survivor Collar**). Stack any skill to Lv. 6 to unlock its Awakened Evolution.
-- **Companion Heroes & Elemental Synergy**: Deploy with **Ember** (Burning), **Frostpaw** (Frost), **Volt** (Lightning), or **Aegis** (Physical / Healer) for active support and +25% matching elemental skill damage.
-- **Mecha-Cat Titan Ultimate**: Defeat enemies to charge your Titan gauge, then press `Q` to unleash golden Mecha-Cat mode with invulnerability, shockwave knockback, and rapid heavy cannons.
-- **Permanent Armory Progression**: Earn Paw Coins from every run (saved in `localStorage`) to upgrade Plasma Claws, Kevlar Fur Vest, Golden Bell Collar, and Turbo Paw Boots, and unlock new Companion Heroes.
+- **Sunlit Wasteland Base Building (Day Phase)**:
+  - Defend your blazing **Campfire Survivor Camp** (upgrades into a Fortified Command Center & Nuclear Catnip Bastion!) set on ochre-and-meadow terrain bordered by low-poly pine trees.
+  - Glowing **red dashed chevron arrows** (`> > >`) and **skull count badges** show the exact zombie attack lanes for the upcoming night.
+  - Walk onto or click glowing yellow **light-ring build pads** — each pre-assigned to a strategic structure with its Gold cost floating right above the pad — to pop up the parchment tooltip and golden **Build / Upgrade** button:
+    - **Gold Mine** (`3 🪙`) — Bursts physical spinning Gold Coins at dawn.
+    - **Repeater Turret** (`4 🪙`) — High fire-rate rapid turret covering approach lanes.
+    - **Kitten Infantry Camp** (`5 🪙`) — Trains 3 chibi Kitten Soldiers (upgrades to **Boulder Golem Cats** at Lv. 3!).
+    - **Sawtooth City Wall** (`4 🪙`) — Spiked red-and-steel chokepoint barricade with thorns damage.
+    - **Dragon's Breath Tower** (`6 🪙`) — Blasts scorching flame pillars onto clumped swarms.
+    - **Mortar Turret** (`7 🪙`) — Wide-bore artillery unlocked at Camp Lv. 2.
+    - **Legend Workshop** (`6 🪙`) — Arcane frost anvil that drops collectible **Frenzy / Heal** buff orbs during combat.
+- **Twilight Zombie Sieges (Night Phase)**:
+  - Click **BATTLE** (`Space`) as dusk falls, your Campfire lights up the camp, and dense chibi green zombie hordes pour down the active lanes alongside multi-phase **Bosses** (**Plague Nurse Boss** with sweeping lasers on Night 3, **Wasteland Butcher** on Night 6, **Doomsday Titan Zombie** on Night 10, plus Endless Mode).
+  - Move one-handed via the translucent **Virtual Joystick** (mouse drag or touch) or `WASD` / Arrow keys while your **Chibi Striker Cat** and **2 Deployed Companion Heroes** auto-aim and unleash elemental attacks.
+- **3-Card Pennant Skill Selection**:
+  - Collect cyan XP gems to open the classic 3-card golden-header pennant Skill Selection screen with 5-star progression and Lv. 6 Awakened Evolutions: **Dual Paw Guns**, **Focusing Laser**, **Wrath of Flames**, **Lightning Chain**, **Angry Kitten**, **Freezing Icicle**, **Meteor Strike**, and **Alloy Armor**.
+- **Hero Line-up & 6-Slot Gear Forge**:
+  - Deploy **2 Cat Heroes** (**Ember**, **Frostpaw**, **Volt**, **Aegis**) for +25% elemental bond synergy and upgrade **6 permanent Gear slots** with Banknotes earned from every run (saved in `localStorage`).
 
 ## Controls
 
 | Action | Input |
 | --- | --- |
-| Move Cat Hero | `WASD` / `Arrow Keys` / On-screen Touch Joystick |
-| Open Build / Upgrade Menu (Day) | Walk onto pad, Click pad, or press `E` |
-| Start Night Siege (Day) / Evade Dash (Night) | `Space` |
-| Activate Mecha-Cat Titan Ultimate | `Q` |
-| Pick Level-Up Skill Card | `1`, `2`, `3` or Click |
+| Move Cat Hero | `WASD` / `Arrow Keys` / Drag Virtual Joystick |
+| Select / Build / Upgrade Pad (Day) | Walk onto yellow pad, Click pad, or press `E` |
+| Start Battle (Day) / Evade Dash (Night) | `Space` |
+| Mecha-Cat Titan Ultimate | `Q` |
+| Pick Skill Card | `1`, `2`, `3` or Click |
 | Mute Sound / Pause | `M` / `Esc` |
 
 ## Run Locally
@@ -33,11 +39,4 @@ A browser-playable 3D Three.js roguelike base-defense and horde survival shooter
 ```bash
 npm install
 npm run dev
-```
-
-Build for production:
-
-```bash
-npm run build
-npm run preview
 ```

@@ -1,239 +1,291 @@
 import * as THREE from 'three';
 
-// Shared material helper for clean tactile stylized look
-function mat(color, opts = {}) {
+function cartoonMat(color, opts = {}) {
   return new THREE.MeshStandardMaterial({
     color,
-    roughness: opts.roughness ?? 0.62,
-    metalness: opts.metalness ?? 0.12,
+    roughness: opts.roughness ?? 0.55,
+    metalness: opts.metalness ?? 0.08,
     emissive: opts.emissive ?? 0x000000,
     emissiveIntensity: opts.emissiveIntensity ?? 0,
-    flatShading: opts.flat ?? true,
   });
 }
 
 /**
- * Create the playable armed Cat Hero mesh with animated limbs, swishing tail,
- * twin paw blasters, tactical goggles, and a toggleable Mecha-Cat Titan golden aura.
+ * Crisp floating health bar sprite/plane with exact HP text support (just like Duck Survival!)
  */
-export function createCatHeroMesh() {
+function createWorldHpBar(width = 1.4, yOffset = 2.5, fillColor = '#3ad657') {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 36;
+  const ctx = canvas.getContext('2d');
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+
+  const spriteMat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sprite = new THREE.Sprite(spriteMat);
+  sprite.scale.set(width, width * (36 / 128), 1);
+  sprite.position.y = yOffset;
+  sprite.renderOrder = 20;
+
+  const update = (hp, maxHp, showNumber = false) => {
+    const ratio = Math.max(0, Math.min(1, hp / Math.max(1, maxHp)));
+    ctx.clearRect(0, 0, 128, 36);
+
+    // Rounded dark background
+    ctx.fillStyle = 'rgba(15, 18, 22, 0.88)';
+    ctx.beginPath();
+    ctx.roundRect(4, 14, 120, 18, 6);
+    ctx.fill();
+
+    // Fill bar
+    ctx.fillStyle = fillColor;
+    ctx.beginPath();
+    ctx.roundRect(7, 17, Math.max(0, 114 * ratio), 12, 4);
+    ctx.fill();
+
+    // Specular highlight strip
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.fillRect(8, 18, Math.max(0, 112 * ratio), 4);
+
+    if (showNumber) {
+      ctx.font = '800 15px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#181410';
+      ctx.strokeText(`${Math.ceil(hp)}`, 64, 12);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`${Math.ceil(hp)}`, 64, 12);
+    }
+
+    tex.needsUpdate = true;
+  };
+
+  return { sprite, update };
+}
+
+/**
+ * Plump, adorable Chibi 3D Cat Hero (1:1.5 head-to-body ratio, bright white/cream fur,
+ * fierce determined brows, green explorer neckerchief, tactical vest, oversized rifle/minigun!)
+ */
+export function createChibiCatHeroMesh() {
   const group = new THREE.Group();
 
-  const furOrange = mat(0xe88d3a, { roughness: 0.72 });
-  const furCream = mat(0xfff1dc, { roughness: 0.75 });
-  const stripeDark = mat(0xb2581d, { roughness: 0.72 });
-  const earPink = mat(0xf497a9, { roughness: 0.8 });
-  const vestMat = mat(0x2d3a45, { roughness: 0.5, metalness: 0.25 });
-  const gunMat = mat(0x3a434d, { roughness: 0.35, metalness: 0.65 });
-  const glowAmber = mat(0xffb703, { emissive: 0xffa200, emissiveIntensity: 1.4, roughness: 0.2 });
+  const whiteFur = cartoonMat(0xfffaf0, { roughness: 0.6 });
+  const creamFur = cartoonMat(0xfde6c4, { roughness: 0.65 });
+  const earPink = cartoonMat(0xff9eb5, { roughness: 0.7 });
+  const scarfGreen = cartoonMat(0x2fb344, { roughness: 0.65 });
+  const vestOlive = cartoonMat(0x4b5e40, { roughness: 0.62 });
+  const darkEye = cartoonMat(0x18181b, { roughness: 0.2, metalness: 0.2 });
+  const gunSteel = cartoonMat(0x363d47, { roughness: 0.35, metalness: 0.6 });
+  const goldAccent = cartoonMat(0xfacc15, { emissive: 0xf59e0b, emissiveIntensity: 0.9, roughness: 0.25 });
 
   const bodyRoot = new THREE.Group();
   group.add(bodyRoot);
 
-  // Torso with tactical vest
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.9, 0.75), vestMat);
-  torso.position.y = 0.88;
+  // Plump rounded chibi body
+  const torso = new THREE.Mesh(new THREE.SphereGeometry(0.56, 14, 12), whiteFur);
+  torso.scale.set(1.0, 1.05, 0.9);
+  torso.position.y = 0.72;
   torso.castShadow = true;
   bodyRoot.add(torso);
 
-  // Chest cream patch
-  const chest = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.5, 0.78), furCream);
-  chest.position.set(0, 0.92, 0.04);
-  bodyRoot.add(chest);
+  // Tactical olive vest strap
+  const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.56, 0.52, 12), vestOlive);
+  vest.position.y = 0.7;
+  bodyRoot.add(vest);
 
-  // Head
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.86, 0.88), furOrange);
-  head.position.set(0, 1.66, 0.05);
+  // Iconic green explorer neckerchief (nod to Duck Survival!)
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.13, 8, 16), scarfGreen);
+  scarf.rotation.x = Math.PI / 2;
+  scarf.position.y = 1.08;
+  bodyRoot.add(scarf);
+
+  const scarfTail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 5), scarfGreen);
+  scarfTail.position.set(0, 0.9, -0.48);
+  scarfTail.rotation.x = -0.6;
+  bodyRoot.add(scarfTail);
+
+  // Big round adorable Chibi Cat Head!
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.68, 16, 14), whiteFur);
+  head.scale.set(1.08, 0.95, 1.0);
+  head.position.set(0, 1.66, 0.04);
   head.castShadow = true;
   bodyRoot.add(head);
 
-  // Forehead tabby stripes
-  for (let i = -1; i <= 1; i++) {
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.2, 0.9), stripeDark);
-    stripe.position.set(i * 0.2, 1.98, 0.05);
-    bodyRoot.add(stripe);
-  }
+  // Cute forehead orange tabby markings
+  const patchMat = cartoonMat(0xf59e0b, { roughness: 0.65 });
+  const patch = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), patchMat);
+  patch.scale.set(1.1, 0.4, 0.8);
+  patch.position.set(0, 2.18, 0.1);
+  bodyRoot.add(patch);
 
-  // Muzzle
-  const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.3, 0.25), furCream);
-  muzzle.position.set(0, 1.46, 0.48);
-  bodyRoot.add(muzzle);
-
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.1), earPink);
-  nose.position.set(0, 1.54, 0.6);
-  bodyRoot.add(nose);
-
-  // Pointed cat ears
-  const earGeo = new THREE.ConeGeometry(0.24, 0.46, 4);
-  const innerEarGeo = new THREE.ConeGeometry(0.13, 0.28, 4);
+  // Pointed Cat Ears with bright pink inner ears
   [-1, 1].forEach((side) => {
-    const ear = new THREE.Mesh(earGeo, furOrange);
-    ear.position.set(side * 0.32, 2.24, 0.02);
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.56, 4), whiteFur);
+    ear.position.set(side * 0.44, 2.28, 0.02);
+    ear.rotation.z = -side * 0.28;
     ear.rotation.y = Math.PI * 0.25;
-    ear.rotation.z = -side * 0.14;
     ear.castShadow = true;
     bodyRoot.add(ear);
 
-    const inner = new THREE.Mesh(innerEarGeo, earPink);
-    inner.position.set(side * 0.32, 2.2, 0.09);
+    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 4), earPink);
+    inner.position.set(side * 0.43, 2.25, 0.12);
+    inner.rotation.z = -side * 0.28;
     inner.rotation.y = Math.PI * 0.25;
-    inner.rotation.z = -side * 0.14;
     bodyRoot.add(inner);
   });
 
-  // Tactical goggles with glowing lenses
-  const goggleBand = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.22, 0.92), vestMat);
-  goggleBand.position.set(0, 1.72, 0.06);
-  bodyRoot.add(goggleBand);
+  // Expressive determined eyes + furrowed angry chibi brows (classic Duck Survival expression!)
+  [-0.26, 0.26].forEach((x, idx) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), darkEye);
+    eye.position.set(x, 1.68, 0.62);
+    bodyRoot.add(eye);
 
-  [-0.24, 0.24].forEach((x) => {
-    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.14, 8), glowAmber);
-    lens.rotation.x = Math.PI / 2;
-    lens.position.set(x, 1.72, 0.48);
-    bodyRoot.add(lens);
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 6), cartoonMat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.8 }));
+    shine.position.set(x + 0.03, 1.72, 0.71);
+    bodyRoot.add(shine);
+
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.08), darkEye);
+    brow.position.set(x, 1.84, 0.66);
+    brow.rotation.z = idx === 0 ? -0.32 : 0.32;
+    bodyRoot.add(brow);
   });
 
-  // Legs
+  // Cute pink nose & rosy cheeks
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), earPink);
+  nose.position.set(0, 1.54, 0.7);
+  bodyRoot.add(nose);
+
+  [-0.44, 0.44].forEach((x) => {
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), earPink);
+    cheek.scale.set(1.2, 0.6, 0.4);
+    cheek.position.set(x, 1.5, 0.54);
+    bodyRoot.add(cheek);
+  });
+
+  // Stubby chibi feet
   const legs = [];
-  [-0.27, 0.27].forEach((x) => {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.48, 0.34), furOrange);
-    leg.position.set(x, 0.24, 0);
-    leg.castShadow = true;
-    bodyRoot.add(leg);
-    legs.push(leg);
+  [-0.24, 0.24].forEach((x) => {
+    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), creamFur);
+    foot.scale.set(0.9, 0.75, 1.25);
+    foot.position.set(x, 0.18, 0.05);
+    foot.castShadow = true;
+    bodyRoot.add(foot);
+    legs.push(foot);
   });
 
-  // Arms + Twin Paw Plasma Blasters
+  // Oversized Chunky Blaster Rifle held in front-right paw
   const gunGroup = new THREE.Group();
-  gunGroup.position.set(0, 1.0, 0.15);
+  gunGroup.position.set(0.5, 0.85, 0.28);
   bodyRoot.add(gunGroup);
 
-  [-0.64, 0.64].forEach((x) => {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.26, 0.45), furOrange);
-    arm.position.set(x, 0, 0.15);
-    gunGroup.add(arm);
+  const gunBody = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.32, 1.05), gunSteel);
+  gunBody.position.z = 0.35;
+  gunBody.castShadow = true;
+  gunGroup.add(gunBody);
 
-    const blaster = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.22, 0.72), gunMat);
-    blaster.position.set(x, 0.02, 0.52);
-    blaster.castShadow = true;
-    gunGroup.add(blaster);
+  const gunDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.3, 10), goldAccent);
+  gunDrum.rotation.z = Math.PI / 2;
+  gunDrum.position.set(0, -0.18, 0.32);
+  gunGroup.add(gunDrum);
 
-    const muzzleGlow = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.12), glowAmber);
-    muzzleGlow.position.set(x, 0.02, 0.9);
-    gunGroup.add(muzzleGlow);
-  });
+  const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.25, 8), goldAccent);
+  muzzle.rotation.x = Math.PI / 2;
+  muzzle.position.set(0, 0.04, 0.92);
+  gunGroup.add(muzzle);
 
-  // Swishing Tail
+  // Cute animated swishing tail
   const tailPivot = new THREE.Group();
-  tailPivot.position.set(0, 0.7, -0.36);
+  tailPivot.position.set(0, 0.58, -0.45);
   bodyRoot.add(tailPivot);
 
-  const tailSeg1 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.58), furOrange);
-  tailSeg1.position.set(0, 0.12, -0.26);
-  tailSeg1.rotation.x = 0.45;
-  tailPivot.add(tailSeg1);
+  const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.45, 5, 8), whiteFur);
+  tail.position.set(0, 0.24, -0.22);
+  tail.rotation.x = -0.65;
+  tailPivot.add(tail);
 
-  const tailTip = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.32), furCream);
-  tailTip.position.set(0, 0.32, -0.58);
-  tailTip.rotation.x = 0.85;
-  tailPivot.add(tailTip);
-
-  // Mecha-Cat Titan golden crown & aura ring (hidden unless Titan active)
+  // Golden Mecha-Cat Titan Halo/Armor (hidden until Titan activates)
   const titanAura = new THREE.Group();
   const auraRing = new THREE.Mesh(
-    new THREE.RingGeometry(1.15, 1.55, 24),
-    new THREE.MeshBasicMaterial({
-      color: 0xffc83d,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.75,
-    })
+    new THREE.RingGeometry(1.15, 1.55, 28),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.82 })
   );
   auraRing.rotation.x = -Math.PI / 2;
   auraRing.position.y = 0.08;
   titanAura.add(auraRing);
 
-  const shoulderL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.55), glowAmber);
-  shoulderL.position.set(-0.78, 1.38, 0);
-  titanAura.add(shoulderL);
-  const shoulderR = shoulderL.clone();
-  shoulderR.position.x = 0.78;
-  titanAura.add(shoulderR);
-
+  const crown = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.1, 6, 16), goldAccent);
+  crown.rotation.x = Math.PI / 2;
+  crown.position.y = 2.62;
+  titanAura.add(crown);
   titanAura.visible = false;
   group.add(titanAura);
 
-  // Subtle ground shadow ring under player
-  const playerRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.75, 0.92, 24),
-    new THREE.MeshBasicMaterial({
-      color: 0xf4b942,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.55,
-    })
+  // Crisp bright ring under Cat hero so player always spots themselves instantly
+  const footRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.7, 0.88, 24),
+    new THREE.MeshBasicMaterial({ color: 0x4ade80, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
   );
-  playerRing.rotation.x = -Math.PI / 2;
-  playerRing.position.y = 0.05;
-  group.add(playerRing);
+  footRing.rotation.x = -Math.PI / 2;
+  footRing.position.y = 0.04;
+  group.add(footRing);
 
-  group.userData = { bodyRoot, legs, tailPivot, gunGroup, titanAura, auraRing };
+  // Floating green HP bar with exact HP number right above Cat's head (signature Duck Survival visual!)
+  const hpBar = createWorldHpBar(1.85, 3.0, '#3ad657');
+  group.add(hpBar.sprite);
+
+  group.userData = { bodyRoot, legs, tailPivot, gunGroup, titanAura, auraRing, hpBar };
   return group;
 }
 
 /**
- * Create a Companion Hero Cat mesh (Ember, Frostpaw, Volt, Aegis)
+ * Adorable round Chibi Companion Cat Hero (Ember, Frostpaw, Volt, Aegis)
  */
-export function createCompanionMesh(companionDef) {
+export function createCompanionMesh(heroDef) {
   const group = new THREE.Group();
-  const fur = mat(companionDef.furColor, { roughness: 0.7 });
-  const accent = mat(companionDef.accentColor, {
-    emissive: companionDef.accentColor,
-    emissiveIntensity: 0.65,
-    roughness: 0.35,
+  const fur = cartoonMat(heroDef.furColor, { roughness: 0.6 });
+  const accent = cartoonMat(heroDef.accentColor, {
+    emissive: heroDef.accentColor,
+    emissiveIntensity: 0.6,
+    roughness: 0.3,
   });
+  const darkEye = cartoonMat(0x18181b, { roughness: 0.2 });
 
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.62, 0.58), fur);
-  body.position.y = 0.62;
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), fur);
+  body.position.y = 0.5;
   body.castShadow = true;
   group.add(body);
 
-  const scarf = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.2, 0.64), accent);
-  scarf.position.y = 0.92;
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.1, 6, 14), accent);
+  scarf.rotation.x = Math.PI / 2;
+  scarf.position.y = 0.82;
   group.add(scarf);
 
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.64, 0.66), fur);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 12), fur);
   head.position.y = 1.24;
   head.castShadow = true;
   group.add(head);
 
-  [-0.22, 0.22].forEach((x) => {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.32, 4), fur);
-    ear.position.set(x, 1.66, 0);
-    ear.rotation.y = Math.PI * 0.25;
+  [-0.3, 0.3].forEach((x) => {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.38, 4), fur);
+    ear.position.set(x, 1.68, 0);
+    ear.rotation.z = x > 0 ? -0.25 : 0.25;
     group.add(ear);
   });
 
-  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.06), accent);
-  eyeL.position.set(-0.18, 1.28, 0.33);
-  group.add(eyeL);
-  const eyeR = eyeL.clone();
-  eyeR.position.x = 0.18;
-  group.add(eyeR);
+  [-0.18, 0.18].forEach((x) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), darkEye);
+    eye.position.set(x, 1.26, 0.45);
+    group.add(eye);
+  });
 
-  // Floating elemental orb hovering above companion
   const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), accent);
-  orb.position.set(0.55, 1.55, 0);
+  orb.position.set(0.58, 1.55, 0);
   group.add(orb);
 
   const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.52, 0.64, 20),
-    new THREE.MeshBasicMaterial({
-      color: companionDef.accentColor,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.5,
-    })
+    new THREE.RingGeometry(0.48, 0.6, 20),
+    new THREE.MeshBasicMaterial({ color: heroDef.accentColor, side: THREE.DoubleSide, transparent: true, opacity: 0.5 })
   );
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.04;
@@ -244,449 +296,503 @@ export function createCompanionMesh(companionDef) {
 }
 
 /**
- * Create a Kitten Soldier / Lv3 Mecha-Golem Cat spawned by Kitten Barracks
+ * Tiny cute Kitten Infantry Soldier (or chunky Lava/Rock Boulder Golem at Barracks Lv. 3!)
  */
 export function createKittenUnitMesh(isGolem = false) {
   const group = new THREE.Group();
-  const s = isGolem ? 1.38 : 0.85;
-  const fur = mat(isGolem ? 0x6c7a89 : 0xf2c278, { roughness: 0.55, metalness: isGolem ? 0.55 : 0.1 });
-  const armor = mat(isGolem ? 0x38bdf8 : 0x3c6e71, {
-    emissive: isGolem ? 0x0ea5e9 : 0x000000,
-    emissiveIntensity: isGolem ? 0.55 : 0,
-    roughness: 0.4,
-    metalness: 0.45,
-  });
+  const s = isGolem ? 1.45 : 0.82;
 
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.65 * s, 0.65 * s, 0.55 * s), armor);
-  body.position.y = 0.52 * s;
-  body.castShadow = true;
-  group.add(body);
-
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.62 * s, 0.56 * s, 0.56 * s), fur);
-  head.position.y = 1.06 * s;
-  head.castShadow = true;
-  group.add(head);
-
-  [-0.2 * s, 0.2 * s].forEach((x) => {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.14 * s, 0.28 * s, 4), fur);
-    ear.position.set(x, 1.44 * s, 0);
-    ear.rotation.y = Math.PI * 0.25;
-    group.add(ear);
-  });
-
-  // Shield on front-left
-  const shield = new THREE.Mesh(new THREE.BoxGeometry(0.16 * s, 0.62 * s, 0.5 * s), armor);
-  shield.position.set(-0.42 * s, 0.58 * s, 0.26 * s);
-  group.add(shield);
-
-  return group;
-}
-
-/**
- * Create an electric Angry Volt Kitten drone (from Angry Volt Kittens skill)
- */
-export function createVoltDroneMesh() {
-  const group = new THREE.Group();
-  const body = new THREE.Mesh(
-    new THREE.BoxGeometry(0.5, 0.42, 0.5),
-    mat(0x28323e, { roughness: 0.3, metalness: 0.6 })
-  );
-  body.castShadow = true;
-  group.add(body);
-
-  const glow = mat(0xfacc15, { emissive: 0xfacc15, emissiveIntensity: 1.5, roughness: 0.2 });
-  [-0.16, 0.16].forEach((x) => {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.25, 4), glow);
-    ear.position.set(x, 0.3, 0);
-    group.add(ear);
-  });
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.08), glow);
-  visor.position.set(0, 0.04, 0.26);
-  group.add(visor);
-
-  return group;
-}
-
-/**
- * Create stylized wasteland enemy & boss meshes
- */
-export function createEnemyMesh(template) {
-  const group = new THREE.Group();
-  const s = template.scale;
-
-  const skin = mat(template.color, { roughness: 0.78 });
-  const dark = mat(0x22272c, { roughness: 0.6, metalness: 0.3 });
-  const eyeGlow = mat(template.isBoss ? 0xff2244 : 0xff5a36, {
-    emissive: template.isBoss ? 0xff1133 : 0xff4411,
-    emissiveIntensity: 1.6,
-    roughness: 0.2,
-  });
-
-  if (template.id === 'cyberCrow') {
-    // Winged hovering mutant crow
-    const body = new THREE.Mesh(new THREE.ConeGeometry(0.45 * s, 1.1 * s, 5), skin);
-    body.rotation.x = Math.PI / 2;
-    body.position.y = 1.35;
-    body.castShadow = true;
-    group.add(body);
-
-    const wingGeo = new THREE.BoxGeometry(1.15 * s, 0.1, 0.48 * s);
-    const leftWing = new THREE.Mesh(wingGeo, dark);
-    leftWing.position.set(-0.65 * s, 1.4, 0);
-    const rightWing = new THREE.Mesh(wingGeo, dark);
-    rightWing.position.set(0.65 * s, 1.4, 0);
-    group.add(leftWing, rightWing);
-
-    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.24 * s, 0.14 * s, 0.14 * s), eyeGlow);
-    eye.position.set(0, 1.42, 0.45 * s);
-    group.add(eye);
-
-    group.userData = { leftWing, rightWing, isFlying: true };
-  } else {
-    // Ground quadruped / hunched brute / boss
-    const bodyW = template.id === 'plagueBrute' || template.isBoss ? 1.05 * s : 0.74 * s;
-    const bodyH = template.id === 'plagueBrute' || template.isBoss ? 1.05 * s : 0.68 * s;
-    const bodyL = 0.9 * s;
-
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(bodyW, bodyH, bodyL), skin);
-    torso.position.y = bodyH * 0.55 + 0.25 * s;
+  if (isGolem) {
+    // Boulder Barracks Golem Cat (inspired by LDShop's Boulder Barracks Golem!)
+    const rock = cartoonMat(0x7c7267, { roughness: 0.85 });
+    const lava = cartoonMat(0xf97316, { emissive: 0xff5722, emissiveIntensity: 1.2 });
+    const torso = new THREE.Mesh(new THREE.DodecahedronGeometry(0.68 * s, 0), rock);
+    torso.position.y = 0.85 * s;
     torso.castShadow = true;
     group.add(torso);
 
-    const head = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.72, bodyH * 0.62, bodyL * 0.65), skin);
-    head.position.set(0, bodyH + 0.32 * s, bodyL * 0.28);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.32 * s, 8, 8), lava);
+    core.position.set(0, 0.9 * s, 0.45 * s);
+    group.add(core);
+
+    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45 * s, 0), rock);
+    head.position.y = 1.55 * s;
+    group.add(head);
+
+    [-0.25 * s, 0.25 * s].forEach((x) => {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.14 * s, 0.32 * s, 4), lava);
+      ear.position.set(x, 1.95 * s, 0);
+      group.add(ear);
+    });
+  } else {
+    // Cute helmeted Chibi Kitten Soldier
+    const fur = cartoonMat(0xfde68a, { roughness: 0.65 });
+    const helmet = cartoonMat(0x3b82f6, { roughness: 0.45, metalness: 0.25 });
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.42 * s, 10, 10), helmet);
+    body.position.y = 0.45 * s;
+    body.castShadow = true;
+    group.add(body);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.48 * s, 12, 10), fur);
+    head.position.y = 0.98 * s;
     head.castShadow = true;
     group.add(head);
 
-    // Snout
-    const snout = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.36, bodyH * 0.28, bodyL * 0.42), dark);
-    snout.position.set(0, bodyH + 0.22 * s, bodyL * 0.64);
-    group.add(snout);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.5 * s, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), helmet);
+    cap.position.y = 1.02 * s;
+    group.add(cap);
 
-    // Glowing eyes
-    [-0.18 * s, 0.18 * s].forEach((x) => {
-      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.14 * s, 0.11 * s, 0.1 * s), eyeGlow);
-      eye.position.set(x, bodyH + 0.38 * s, bodyL * 0.6);
-      group.add(eye);
-    });
-
-    // Ears / Horns
-    [-0.28 * s, 0.28 * s].forEach((x) => {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.15 * s, 0.36 * s, 4), dark);
-      ear.position.set(x, bodyH + 0.72 * s, bodyL * 0.16);
-      group.add(ear);
-    });
-
-    // Special Nurse Rat Boss nurse cap + syringe laser cannon
-    if (template.id === 'bossNurseRat') {
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.95 * s, 0.38 * s, 0.45 * s), mat(0xf8fafc));
-      cap.position.set(0, bodyH + 0.85 * s, bodyL * 0.25);
-      group.add(cap);
-
-      const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.4 * s, 0.12 * s, 0.48 * s), eyeGlow);
-      crossH.position.set(0, bodyH + 0.85 * s, bodyL * 0.26);
-      const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.12 * s, 0.32 * s, 0.48 * s), eyeGlow);
-      crossV.position.set(0, bodyH + 0.85 * s, bodyL * 0.26);
-      group.add(crossH, crossV);
-
-      // Giant crimson syringe laser cannon
-      const cannon = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.24 * s, 1.45 * s, 8), eyeGlow);
-      cannon.rotation.x = Math.PI / 2;
-      cannon.position.set(bodyW * 0.65, bodyH * 0.75, bodyL * 0.48);
-      group.add(cannon);
-    }
-
-    // Plague Brute glowing toxic shoulder pods
-    if (template.id === 'plagueBrute') {
-      const toxic = mat(0xa3e635, { emissive: 0x84cc16, emissiveIntensity: 1.2 });
-      [-0.58 * s, 0.58 * s].forEach((x) => {
-        const pod = new THREE.Mesh(new THREE.SphereGeometry(0.28 * s, 7, 7), toxic);
-        pod.position.set(x, bodyH + 0.12 * s, 0);
-        group.add(pod);
-      });
-    }
-
-    // Boss ground aura ring
-    if (template.isBoss) {
-      const bossRing = new THREE.Mesh(
-        new THREE.RingGeometry(template.radius * 0.9, template.radius * 1.15, 28),
-        new THREE.MeshBasicMaterial({
-          color: 0xff2a4b,
-          side: THREE.DoubleSide,
-          transparent: true,
-          opacity: 0.65,
-        })
-      );
-      bossRing.rotation.x = -Math.PI / 2;
-      bossRing.position.y = 0.07;
-      group.add(bossRing);
-      group.userData.bossRing = bossRing;
-    }
+    const shield = new THREE.Mesh(new THREE.BoxGeometry(0.14 * s, 0.55 * s, 0.46 * s), cartoonMat(0xfbbf24, { metalness: 0.4 }));
+    shield.position.set(-0.42 * s, 0.52 * s, 0.24 * s);
+    group.add(shield);
   }
-
-  // World-space miniature HP bar (shown when damaged)
-  const hpGroup = new THREE.Group();
-  hpGroup.position.y = template.isBoss ? 4.8 : 2.1 * s;
-  const barW = template.isBoss ? 3.2 : 1.15;
-  const bg = new THREE.Mesh(
-    new THREE.PlaneGeometry(barW, 0.16),
-    new THREE.MeshBasicMaterial({ color: 0x16191e, side: THREE.DoubleSide })
-  );
-  const fill = new THREE.Mesh(
-    new THREE.PlaneGeometry(barW - 0.06, 0.11),
-    new THREE.MeshBasicMaterial({ color: template.isBoss ? 0xff3b5c : 0xe85d4a, side: THREE.DoubleSide })
-  );
-  fill.position.z = 0.01;
-  hpGroup.add(bg, fill);
-  hpGroup.visible = false;
-  group.add(hpGroup);
-
-  group.userData.hpGroup = hpGroup;
-  group.userData.hpFill = fill;
-  group.userData.hpBarW = barW - 0.06;
 
   return group;
 }
 
 /**
- * Create a 3D Building mesh tailored by type & upgrade level (1..4)
+ * Angry Kitten Lightning Drone (from Angry Kitten skill!)
+ */
+export function createAngryKittenMesh() {
+  const group = new THREE.Group();
+  const fur = cartoonMat(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 0.35 });
+  const bolt = cartoonMat(0x38bdf8, { emissive: 0x38bdf8, emissiveIntensity: 1.4 });
+
+  const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 10), fur);
+  sphere.castShadow = true;
+  group.add(sphere);
+
+  [-0.2, 0.2].forEach((x) => {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.28, 4), bolt);
+    ear.position.set(x, 0.34, 0);
+    group.add(ear);
+  });
+
+  return group;
+}
+
+/**
+ * Cartoon Chibi Green Wasteland Zombie & Giant Bosses (matching Duck Survival screenshots!)
+ */
+export function createZombieMesh(tpl) {
+  const group = new THREE.Group();
+  const s = tpl.scale;
+
+  const skin = cartoonMat(tpl.skinColor, { roughness: 0.7 });
+  const shirt = cartoonMat(tpl.shirtColor, { roughness: 0.75 });
+  const eyeGlow = cartoonMat(tpl.isBoss ? 0xff2244 : 0x38bdf8, {
+    emissive: tpl.isBoss ? 0xff1133 : 0x0ea5e9,
+    emissiveIntensity: 1.5,
+  });
+
+  // Chunky cartoon body
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.36 * s, 0.42 * s, 0.68 * s, 10), shirt);
+  torso.position.y = 0.58 * s;
+  torso.castShadow = true;
+  group.add(torso);
+
+  // Oversized round chibi green zombie head
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.46 * s, 12, 10), skin);
+  head.position.y = 1.24 * s;
+  head.castShadow = true;
+  group.add(head);
+
+  // Glowing zombie eyes
+  [-0.17 * s, 0.17 * s].forEach((x) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09 * s, 8, 8), eyeGlow);
+    eye.position.set(x, 1.28 * s, 0.4 * s);
+    group.add(eye);
+  });
+
+  // Outstretched zombie arms!
+  const armGeo = new THREE.CapsuleGeometry(0.11 * s, 0.45 * s, 4, 6);
+  const leftArm = new THREE.Mesh(armGeo, skin);
+  leftArm.rotation.x = Math.PI * 0.48;
+  leftArm.position.set(-0.42 * s, 0.78 * s, 0.35 * s);
+  const rightArm = leftArm.clone();
+  rightArm.position.x = 0.42 * s;
+  group.add(leftArm, rightArm);
+
+  if (tpl.hasHelmet) {
+    const helm = new THREE.Mesh(
+      new THREE.ConeGeometry(0.36 * s, 0.52 * s, 8),
+      cartoonMat(0xf97316, { roughness: 0.5 })
+    );
+    helm.position.y = 1.76 * s;
+    group.add(helm);
+  }
+
+  if (tpl.isBrute) {
+    const podMat = cartoonMat(0xa3e635, { emissive: 0x84cc16, emissiveIntensity: 1.2 });
+    [-0.55 * s, 0.55 * s].forEach((x) => {
+      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.28 * s, 8, 8), podMat);
+      shoulder.position.set(x, 0.92 * s, 0);
+      group.add(shoulder);
+    });
+  }
+
+  if (tpl.id === 'bossNurse') {
+    // Plague Nurse Boss white cap + red cross + laser syringe cannon
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.8 * s, 0.34 * s, 0.4 * s), cartoonMat(0xffffff));
+    cap.position.set(0, 1.8 * s, 0.05 * s);
+    group.add(cap);
+    const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.34 * s, 0.1 * s, 0.44 * s), eyeGlow);
+    crossH.position.set(0, 1.8 * s, 0.06 * s);
+    const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.1 * s, 0.28 * s, 0.44 * s), eyeGlow);
+    crossV.position.set(0, 1.8 * s, 0.06 * s);
+    group.add(crossH, crossV);
+  }
+
+  if (tpl.isBoss) {
+    const bossRing = new THREE.Mesh(
+      new THREE.RingGeometry(tpl.radius * 0.9, tpl.radius * 1.15, 28),
+      new THREE.MeshBasicMaterial({ color: 0xff2244, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
+    );
+    bossRing.rotation.x = -Math.PI / 2;
+    bossRing.position.y = 0.06;
+    group.add(bossRing);
+    group.userData.bossRing = bossRing;
+  }
+
+  // Crisp enemy HP bar (shown once damaged)
+  const hpBar = createWorldHpBar(tpl.isBoss ? 2.6 : 1.05, tpl.isBoss ? 4.4 : 2.0 * s, tpl.isBoss ? '#f43f5e' : '#ef4444');
+  hpBar.sprite.visible = false;
+  group.add(hpBar.sprite);
+
+  group.userData.hpBar = hpBar;
+  group.userData.leftArm = leftArm;
+  group.userData.rightArm = rightArm;
+  return group;
+}
+
+/**
+ * Chunky stylized 3D Buildings modeled closely after real Duck Survival in-game screenshots
+ * (Campfire Outpost -> Nuclear Command Center, Sawtooth City Wall, Golden Repeater Tower,
+ * Dragon's Breath Tower, Mortar Turret, Legend Workshop, Gold Mine, Kitten Infantry Camp!)
  */
 export function createBuildingMesh(type, level = 1) {
   const group = new THREE.Group();
-  const scaleBoost = 1 + (level - 1) * 0.09;
+  const boost = 1 + (level - 1) * 0.09;
 
-  const concrete = mat(0x7c7468, { roughness: 0.85 });
-  const steel = mat(0x3f4a56, { roughness: 0.45, metalness: 0.55 });
-  const timber = mat(0x9a6b3f, { roughness: 0.82 });
-  const goldMat = mat(0xf6bd3a, { roughness: 0.28, metalness: 0.72, emissive: 0xc27b00, emissiveIntensity: 0.25 });
-  const amberGlow = mat(0xffa938, { emissive: 0xff8c1a, emissiveIntensity: 1.4, roughness: 0.2 });
+  const wood = cartoonMat(0xa47148, { roughness: 0.8 });
+  const darkWood = cartoonMat(0x6f4e37, { roughness: 0.85 });
+  const steel = cartoonMat(0x475569, { roughness: 0.45, metalness: 0.5 });
+  const crimson = cartoonMat(0xdc2626, { roughness: 0.5, metalness: 0.2 });
+  const gold = cartoonMat(0xfbbf24, { roughness: 0.3, metalness: 0.65, emissive: 0xd97706, emissiveIntensity: 0.25 });
+  const fireGlow = cartoonMat(0xff7b00, { emissive: 0xff5500, emissiveIntensity: 1.8 });
 
-  // Stone foundation slab
-  const slabRadius = type === 'hq' ? 3.2 : 1.75;
-  const slab = new THREE.Mesh(new THREE.CylinderGeometry(slabRadius, slabRadius * 1.08, 0.32, 8), concrete);
-  slab.position.y = 0.16;
-  slab.receiveShadow = true;
-  slab.castShadow = true;
-  group.add(slab);
+  // Raised wooden/stone square platform (signature Duck Survival look!)
+  const platSize = type === 'hq' ? 4.2 : type === 'wall' ? 3.8 : 2.5;
+  const platDepth = type === 'wall' ? 1.5 : platSize;
+  const platform = new THREE.Mesh(new THREE.BoxGeometry(platSize, 0.3, platDepth), type === 'hq' ? steel : wood);
+  platform.position.y = 0.15;
+  platform.receiveShadow = true;
+  platform.castShadow = true;
+  group.add(platform);
 
   if (type === 'hq') {
-    // Catnip Sanctuary HQ — fortified cat-eared bunker with beacon & spinning radar
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.6, 2.2, 8), steel);
-    base.position.y = 1.3;
+    // Roaring Campfire Survivor Camp at Lv. 1 -> Fortified Red/Steel Nuclear Command Center at Lv. 2-3!
+    const fireBase = new THREE.Group();
+    if (level === 1) {
+      // Crossed campfire logs + roaring bright orange animated flame + tent shelter
+      for (let i = 0; i < 4; i++) {
+        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 2.2, 6), darkWood);
+        log.rotation.z = Math.PI / 2;
+        log.rotation.y = (i * Math.PI) / 4;
+        log.position.set(0.5, 0.42, 0.4);
+        fireBase.add(log);
+      }
+      const flame1 = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.3, 6), fireGlow);
+      flame1.position.set(0.5, 1.4, 0.4);
+      const flame2 = new THREE.Mesh(new THREE.ConeGeometry(0.58, 1.7, 5), cartoonMat(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 1.9 }));
+      flame2.position.set(0.5, 1.25, 0.4);
+      fireBase.add(flame1, flame2);
+      group.userData.flamePart = flame1;
+
+      // Cozy survivor tent beside campfire
+      const tent = new THREE.Mesh(new THREE.ConeGeometry(1.5, 1.9, 4), cartoonMat(0xd97706));
+      tent.rotation.y = Math.PI * 0.25;
+      tent.position.set(-1.1, 1.2, -0.8);
+      tent.castShadow = true;
+      group.add(tent);
+    } else {
+      // Armored Red & Steel Nuclear Command Center (inspired by LDShop screenshot!)
+      const hull = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 2.2, 1.7, 6), steel);
+      hull.position.y = 1.1;
+      hull.castShadow = true;
+      group.add(hull);
+
+      const armorPlate = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.95, 0.7, 6), crimson);
+      armorPlate.position.y = 2.05;
+      armorPlate.castShadow = true;
+      group.add(armorPlate);
+
+      // Cat Ears on the Command Center dome!
+      [-0.75, 0.75].forEach((x) => {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.75, 4), crimson);
+        ear.position.set(x, 2.75, 0);
+        group.add(ear);
+      });
+
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.65, 10, 10), fireGlow);
+      core.position.y = 2.55;
+      group.add(core);
+      group.userData.flamePart = core;
+    }
+    group.add(fireBase);
+
+    // Warm radiant campfire glow ring on the ground (iconic Duck Survival Day/Night look!)
+    const glowDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(6.8, 32),
+      new THREE.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.16 })
+    );
+    glowDisc.rotation.x = -Math.PI / 2;
+    glowDisc.position.y = 0.04;
+    group.add(glowDisc);
+
+    const campLight = new THREE.PointLight(0xff8c24, 4.8, 22, 1.3);
+    campLight.position.set(0.3, 3.6, 0.3);
+    group.add(campLight);
+    group.userData.campLight = campLight;
+  } else if (type === 'goldMine') {
+    const arch = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.4, 1.6), darkWood);
+    arch.position.y = 0.95;
+    arch.castShadow = true;
+    group.add(arch);
+
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.45, 0.85, 4), cartoonMat(0xb45309));
+    roof.rotation.y = Math.PI * 0.25;
+    roof.position.y = 2.0;
+    group.add(roof);
+
+    // Big shiny gold nugget pile & spinning coin sign
+    const coinSpin = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.14, 12), gold);
+    coinSpin.rotation.x = Math.PI / 2;
+    coinSpin.position.y = 2.85;
+    group.add(coinSpin);
+    group.userData.spinPart = coinSpin;
+
+    for (let i = 0; i < level + 2; i++) {
+      const nugget = new THREE.Mesh(new THREE.DodecahedronGeometry(0.26, 0), gold);
+      nugget.position.set(-0.6 + i * 0.34, 0.46, 0.88);
+      group.add(nugget);
+    }
+  } else if (type === 'turret') {
+    // Repeater Turret (Golden Rapid-Fire Turret / Crossbow Repeater!)
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.05, 1.0, 8), steel);
+    base.position.y = 0.78;
     base.castShadow = true;
-    base.receiveShadow = true;
     group.add(base);
 
-    const roof = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 2.4, 0.9, 8), mat(0xc45a2c, { roughness: 0.6 }));
-    roof.position.y = 2.8;
-    roof.castShadow = true;
-    group.add(roof);
+    const head = new THREE.Group();
+    head.position.y = 1.55;
+    group.add(head);
 
-    // Giant Cat Ears on the HQ Roof!
-    [-1.05, 1.05].forEach((x) => {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.15, 4), mat(0xd96b38));
-      ear.position.set(x, 3.65, 0);
-      ear.rotation.y = Math.PI * 0.25;
-      ear.castShadow = true;
-      group.add(ear);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.72, 1.15), level >= 2 ? gold : cartoonMat(0xeab308));
+    box.castShadow = true;
+    head.add(box);
+
+    // Repeating bow arms + rapid barrels
+    const bowArm = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.16, 0.22), gold);
+    bowArm.position.set(0, 0.08, 0.55);
+    head.add(bowArm);
+
+    const barrels = Math.min(3, level);
+    const offs = barrels === 1 ? [0] : barrels === 2 ? [-0.24, 0.24] : [-0.3, 0, 0.3];
+    offs.forEach((ox) => {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 1.3, 7), steel);
+      b.rotation.x = Math.PI / 2;
+      b.position.set(ox, 0.05, 0.9);
+      head.add(b);
     });
-
-    // Warm glowing sanctuary windows & beacon
-    for (let i = 0; i < 4; i++) {
-      const ang = (i * Math.PI) / 2;
-      const win = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.15), amberGlow);
-      win.position.set(Math.sin(ang) * 2.38, 1.45, Math.cos(ang) * 2.38);
-      win.rotation.y = ang;
-      group.add(win);
-    }
-
-    const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.5 + level * 0.08, 0), amberGlow);
-    beacon.position.y = 4.35;
-    group.add(beacon);
-
-    // Warm sanctuary campfire/lantern light for night ambiance
-    const hqLight = new THREE.PointLight(0xffa43b, 3.2, 18, 1.4);
-    hqLight.position.set(0, 4.4, 0);
-    group.add(hqLight);
-
-    group.userData.spinPart = beacon;
-  } else if (type === 'goldMine') {
-    // Fishery Gold Mine with rotating brass extractor wheel & gold bars
-    const shed = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.4, 1.8), timber);
-    shed.position.y = 1.0;
-    shed.castShadow = true;
-    group.add(shed);
-
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.65, 0.9, 4), mat(0xb04e27));
-    roof.position.y = 2.15;
-    roof.rotation.y = Math.PI * 0.25;
-    roof.castShadow = true;
-    group.add(roof);
-
-    // Spinning gold derrick crystal
-    const spinner = new THREE.Group();
-    spinner.position.set(0, 2.85, 0);
-    const bar1 = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.22, 0.22), goldMat);
-    const bar2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 1.4), goldMat);
-    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.35 + level * 0.08, 0), goldMat);
-    spinner.add(bar1, bar2, gem);
-    group.add(spinner);
-
-    // Gold ingots around base
-    for (let i = 0; i < level + 1; i++) {
-      const ingot = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.25, 0.25), goldMat);
-      ingot.position.set(-0.6 + i * 0.42, 0.44, 1.15);
-      group.add(ingot);
-    }
-    group.userData.spinPart = spinner;
-  } else if (type === 'turret') {
-    // Yarn-Gatling Turret with rotating head and level-scaled barrels
-    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.25, 1.15, 8), steel);
-    pedestal.position.y = 0.85;
-    pedestal.castShadow = true;
-    group.add(pedestal);
-
-    const turretHead = new THREE.Group();
-    turretHead.position.y = 1.75;
-    group.add(turretHead);
-
-    const housing = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.85, 1.35), mat(0xd98a2b, { roughness: 0.45, metalness: 0.35 }));
-    housing.castShadow = true;
-    turretHead.add(housing);
-
-    const barrelCount = Math.min(3, level);
-    const offsets = barrelCount === 1 ? [0] : barrelCount === 2 ? [-0.28, 0.28] : [-0.34, 0, 0.34];
-    offsets.forEach((ox) => {
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 1.45, 7), steel);
-      barrel.rotation.x = Math.PI / 2;
-      barrel.position.set(ox, 0.05, 1.05);
-      barrel.castShadow = true;
-      turretHead.add(barrel);
-
-      const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.16, 7), amberGlow);
-      tip.rotation.x = Math.PI / 2;
-      tip.position.set(ox, 0.05, 1.78);
-      turretHead.add(tip);
-    });
-
-    group.userData.turretHead = turretHead;
+    group.userData.turretHead = head;
   } else if (type === 'barracks') {
-    // Kitten Barracks bunker + waving cat banner
-    const tent = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.35, 1.9), mat(0x3e6b68, { roughness: 0.72 }));
-    tent.position.y = 0.98;
-    tent.castShadow = true;
-    group.add(tent);
+    // Kitten Infantry Camp / Boulder Golem Barracks
+    const hut = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.2, 1.6), cartoonMat(level >= 3 ? 0x7c2d12 : 0x2a6f97));
+    hut.position.y = 0.85;
+    hut.castShadow = true;
+    group.add(hut);
 
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.85, 0.85, 4), mat(0x284b49));
-    roof.position.y = 2.08;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.8, 4), cartoonMat(level >= 3 ? 0xf97316 : 0x1d4e89));
     roof.rotation.y = Math.PI * 0.25;
+    roof.position.y = 1.85;
     group.add(roof);
 
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.2, 6), steel);
-    pole.position.set(1.05, 2.0, 0.75);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.0, 6), steel);
+    pole.position.set(0.95, 1.8, 0.7);
     group.add(pole);
 
-    const flag = new THREE.Mesh(
-      new THREE.BoxGeometry(0.85, 0.5, 0.06),
-      mat(level >= 3 ? 0x38bdf8 : 0xf4a261, { emissive: level >= 3 ? 0x0ea5e9 : 0x000000, emissiveIntensity: 0.4 })
-    );
-    flag.position.set(1.48, 2.8, 0.75);
+    const flag = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.45, 0.06), cartoonMat(0xfacc15));
+    flag.position.set(1.32, 2.55, 0.7);
     group.add(flag);
     group.userData.flag = flag;
-  } else if (type === 'empTower') {
-    // EMP Frost Pylon with rotating energy rings and glowing core
-    const frostGlow = mat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 1.5, roughness: 0.2 });
-    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.92, 2.4, 6), steel);
-    spire.position.y = 1.45;
-    spire.castShadow = true;
-    group.add(spire);
-
-    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.52 + level * 0.07, 0), frostGlow);
-    core.position.y = 3.0;
-    group.add(core);
-
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.08, 6, 18), frostGlow);
-    ring.position.y = 2.65;
-    ring.rotation.x = Math.PI * 0.35;
-    group.add(ring);
-
-    const light = new THREE.PointLight(0x38bdf8, 1.8, 10, 1.6);
-    light.position.y = 3.0;
-    group.add(light);
-
-    group.userData.spinPart = ring;
   } else if (type === 'wall') {
-    // Heavy Bastion Gate Wall with steel spikes
-    const wallBody = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.7 + level * 0.22, 1.15), steel);
-    wallBody.position.y = 1.05;
-    wallBody.castShadow = true;
-    wallBody.receiveShadow = true;
-    group.add(wallBody);
+    // Sawtooth City Wall (Red & Steel Wall with jagged outward sawtooth blades!)
+    const body = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.45 + level * 0.2, 1.1), crimson);
+    body.position.y = 0.92;
+    body.castShadow = true;
+    group.add(body);
 
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.28, 1.2), mat(0xe89b2d));
-    stripe.position.y = 1.55;
-    group.add(stripe);
+    const topTrim = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.25, 1.2), steel);
+    topTrim.position.y = 1.65 + level * 0.2;
+    group.add(topTrim);
 
+    // Sawtooth outward blades on both faces
+    const bladeMat = cartoonMat(0xe2e8f0, { metalness: 0.8, roughness: 0.25 });
     for (let i = -2; i <= 2; i++) {
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.6, 4), mat(0xd1d5db, { metalness: 0.75 }));
-      spike.position.set(i * 0.62, 2.0 + level * 0.22, 0);
-      group.add(spike);
+      const toothF = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.65, 3), bladeMat);
+      toothF.rotation.x = Math.PI / 2;
+      toothF.position.set(i * 0.68, 0.85, 0.75);
+      const toothB = toothF.clone();
+      toothB.rotation.x = -Math.PI / 2;
+      toothB.position.z = -0.75;
+      group.add(toothF, toothB);
     }
-  } else if (type === 'nukeMortar') {
-    // Catnip Nuke Engineering Silo
-    const toxicGlow = mat(0xa3e635, { emissive: 0x84cc16, emissiveIntensity: 1.6, roughness: 0.2 });
-    const silo = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.4, 1.8, 8), steel);
-    silo.position.y = 1.15;
-    silo.castShadow = true;
-    group.add(silo);
+  } else if (type === 'flameTower') {
+    // Dragon's Breath Tower (Golden Dragon-Head Flamethrower Turret!)
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.05, 1.15, 8), crimson);
+    pillar.position.y = 0.85;
+    pillar.castShadow = true;
+    group.add(pillar);
 
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.14, 6, 16), mat(0xf59e0b));
-    collar.rotation.x = Math.PI / 2;
-    collar.position.y = 2.02;
-    group.add(collar);
+    const head = new THREE.Group();
+    head.position.y = 1.75;
+    group.add(head);
 
-    const warhead = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.45, 8), toxicGlow);
-    warhead.position.y = 2.48;
-    warhead.castShadow = true;
-    group.add(warhead);
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.85, 1.45), gold);
+    snout.castShadow = true;
+    head.add(snout);
 
-    const light = new THREE.PointLight(0xa3e635, 2.0, 11, 1.6);
-    light.position.y = 2.8;
-    group.add(light);
+    const mouth = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.4, 8), fireGlow);
+    mouth.rotation.x = Math.PI / 2;
+    mouth.position.set(0, -0.05, 0.82);
+    head.add(mouth);
 
-    group.userData.spinPart = warhead;
+    group.userData.turretHead = head;
+  } else if (type === 'mortar') {
+    // Wide-Bore Mortar Artillery Turret
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.2, 0.85, 8), steel);
+    base.position.y = 0.7;
+    base.castShadow = true;
+    group.add(base);
+
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.68, 1.55, 10), cartoonMat(0x27272a, { metalness: 0.7 }));
+    barrel.position.set(0, 1.55, 0.15);
+    barrel.rotation.x = 0.42;
+    barrel.castShadow = true;
+    group.add(barrel);
+
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.1, 6, 14), gold);
+    rim.position.set(0, 2.22, 0.46);
+    rim.rotation.x = Math.PI / 2 + 0.42;
+    group.add(rim);
+  } else if (type === 'workshop') {
+    // Legend Workshop (Icy-blue glowing arcane anvil forge!)
+    const frostMat = cartoonMat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 1.2, roughness: 0.2 });
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.8, 1.4), cartoonMat(0x94a3b8));
+    plinth.position.y = 0.7;
+    plinth.castShadow = true;
+    group.add(plinth);
+
+    const anvil = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.55, 0.75), frostMat);
+    anvil.position.y = 1.45;
+    group.add(anvil);
+
+    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), frostMat);
+    crystal.position.y = 2.45;
+    group.add(crystal);
+    group.userData.spinPart = crystal;
   }
 
-  group.scale.setScalar(scaleBoost);
+  group.scale.setScalar(boost);
 
-  // Level stars indicator (floating golden pips)
-  for (let i = 0; i < level; i++) {
-    const pip = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), goldMat);
-    const offset = (i - (level - 1) / 2) * 0.36;
-    pip.position.set(offset, type === 'hq' ? 5.2 : 3.6, 0);
-    group.add(pip);
-  }
-
-  // Miniature HP bar above damaged buildings
-  const hpGroup = new THREE.Group();
-  hpGroup.position.y = type === 'hq' ? 5.6 : 4.05;
-  const barW = type === 'hq' ? 3.2 : 2.1;
-  const bg = new THREE.Mesh(
-    new THREE.PlaneGeometry(barW, 0.2),
-    new THREE.MeshBasicMaterial({ color: 0x16191e, side: THREE.DoubleSide })
-  );
-  const fill = new THREE.Mesh(
-    new THREE.PlaneGeometry(barW - 0.08, 0.13),
-    new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide })
-  );
-  fill.position.z = 0.01;
-  hpGroup.add(bg, fill);
-  hpGroup.visible = false;
-  group.add(hpGroup);
-
-  group.userData.hpGroup = hpGroup;
-  group.userData.hpFill = fill;
-  group.userData.hpBarW = barW - 0.08;
+  // Floating HP bar for buildings (shown when damaged)
+  const hpBar = createWorldHpBar(type === 'hq' ? 2.4 : 1.5, type === 'hq' ? 4.4 : 3.4, '#3ad657');
+  hpBar.sprite.visible = false;
+  group.add(hpBar.sprite);
+  group.userData.hpBar = hpBar;
 
   return group;
+}
+
+/**
+ * Create a floating world-space Gold Cost + Icon badge hovering over each unbuilt yellow build pad!
+ */
+export function createPadBadgeSprite(icon, cost, name) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 160;
+  canvas.height = 74;
+  const ctx = canvas.getContext('2d');
+
+  // Pill background
+  ctx.fillStyle = 'rgba(20, 22, 26, 0.86)';
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect(6, 6, 148, 62, 16);
+  ctx.fill();
+  ctx.stroke();
+
+  // Icon + Coin cost
+  ctx.font = 'bold 26px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(icon, 42, 46);
+
+  ctx.fillStyle = '#fde047';
+  ctx.font = 'bold 24px Inter, sans-serif';
+  ctx.fillText(`🪙${cost}`, 106, 45);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+  sprite.scale.set(2.5, 1.15, 1);
+  sprite.position.y = 1.5;
+  sprite.renderOrder = 15;
+  return sprite;
+}
+
+/**
+ * Create a glowing red skull enemy-count badge hovering at the edge of an active attack lane during Day!
+ */
+export function createLaneWarningSprite(count, isBoss) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 140;
+  canvas.height = 140;
+  const ctx = canvas.getContext('2d');
+
+  // Red circular emblem
+  ctx.fillStyle = isBoss ? '#991b1b' : '#dc2626';
+  ctx.strokeStyle = '#fef08a';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.arc(70, 70, 52, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Icon
+  ctx.font = '46px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(isBoss ? '☠️' : '🧟', 70, 82);
+
+  // Count badge in top-right corner
+  ctx.fillStyle = '#18181b';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(80, 12, 54, 34, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.font = 'bold 22px Inter, sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(`${count}`, 107, 36);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  sprite.scale.set(2.8, 2.8, 1);
+  sprite.position.y = 2.0;
+  sprite.renderOrder = 18;
+  return sprite;
 }

@@ -1,16 +1,14 @@
 import './style.css';
 import {
   BUILDINGS,
-  BUILDABLE_IDS,
-  COMPANIONS,
-  ARMORY_ITEMS,
+  HEROES,
+  GEAR_SLOTS,
   ELEMENTS,
   SKILLS,
 } from './game/constants.js';
 import { GameEngine } from './game/GameEngine.js';
 import { sound } from './game/audio.js';
 
-// ---- DOM REFERENCES ----
 const $ = (id) => document.getElementById(id);
 
 const canvasContainer = $('canvas-container');
@@ -20,60 +18,97 @@ const titleScreen = $('title-screen');
 const hudTop = $('hud-top');
 const hudBottom = $('hud-bottom');
 const bossHud = $('boss-hud');
-const bossNameEl = $('boss-name');
-const bossHpNumEl = $('boss-hp-num');
-const bossBarFill = $('boss-bar-fill');
-const bossTelegraphHint = $('boss-telegraph-hint');
+const rightSkillRail = $('right-skill-rail');
+const coachBubble = $('coach-bubble');
+const coachText = $('coach-text');
 
-const dayBanner = $('day-banner');
-const dayBannerText = $('day-banner-text');
-
-const phaseBadge = $('phase-badge');
-const phaseIcon = $('phase-icon');
-const phaseLabel = $('phase-label');
-const waveTitle = $('wave-title');
-const waveBarFill = $('wave-bar-fill');
-const bossBadge = $('boss-badge');
-
+const waveTimerEl = $('wave-timer');
+const heroLevelEl = $('hero-level');
+const heroXpFill = $('hero-xp-fill');
+const goldValueEl = $('gold-value');
+const goldIncomeEl = $('gold-income');
+const waveNodesBar = $('wave-nodes-bar');
 const hqHpText = $('hq-hp-text');
 const hqHpFill = $('hq-hp-fill');
-const goldValue = $('gold-value');
-const goldIncome = $('gold-income');
-const killsValue = $('kills-value');
+const hostilesPill = $('hostiles-pill');
+const hostilesCount = $('hostiles-count');
 
-const heroLevelEl = $('hero-level');
-const heroNameTag = $('hero-name-tag');
-const heroHpText = $('hero-hp-text');
-const heroHpFill = $('hero-hp-fill');
-const heroXpFill = $('hero-xp-fill');
-const skillsDock = $('skills-dock');
+const slotBuildPopup = $('slot-build-popup');
+const slotIconEl = $('slot-icon');
+const slotTitleEl = $('slot-title');
+const slotSubEl = $('slot-sub');
+const slotDescEl = $('slot-desc');
+const btnSlotBuild = $('btn-slot-build');
+const btnSlotLabel = $('btn-slot-label');
+const btnSlotCost = $('btn-slot-cost');
+const btnSlotRepair = $('btn-slot-repair');
+const btnRepairCost = $('btn-repair-cost');
 
+const btnStartNight = $('btn-start-night');
 const btnTitan = $('btn-titan');
 const titanFill = $('titan-fill');
 const titanPct = $('titan-pct');
 const btnDash = $('btn-dash');
-const btnStartNight = $('btn-start-night');
-
-const buildPanel = $('build-panel');
-const buildPadTag = $('build-pad-tag');
-const buildPanelTitle = $('build-panel-title');
-const buildOptionsGrid = $('build-options-grid');
 
 const skillModal = $('skill-modal');
-const skillModalTitle = $('skill-modal-title');
+const eqAttackSlots = $('eq-attack-slots');
+const eqDefenseSlots = $('eq-defense-slots');
 const skillCardsContainer = $('skill-cards-container');
 
 const pauseModal = $('pause-modal');
 const summaryModal = $('summary-modal');
 
-const pawCoinsBank = $('paw-coins-bank');
-const companionGrid = $('companion-grid');
-const armoryGrid = $('armory-grid');
+const banknotesVal = $('banknotes-val');
+const heroGrid = $('hero-grid');
+const gearGrid = $('gear-grid');
 
 let currentSkillChoices = [];
-let toastTimer = null;
+let coachTimer = null;
 
-// ---- ENGINE INITIALIZATION ----
+function formatTimer(sec) {
+  const m = String(Math.floor(sec / 60)).padStart(2, '0');
+  const s = String(sec % 60).padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+function renderWaveNodes(currentNight) {
+  const start = Math.max(1, currentNight - 1);
+  const end = start + 4;
+  waveNodesBar.innerHTML = '';
+  for (let n = start; n <= end; n++) {
+    const isBoss = n === 3 || n === 6 || n === 10 || (n > 10 && n % 3 === 0);
+    const node = document.createElement('div');
+    node.className = `wave-node${n < currentNight ? ' cleared' : ''}${n === currentNight ? ' current' : ''}${isBoss ? ' boss-node' : ''}`;
+    node.title = isBoss ? `Night ${n} (Boss Wave)` : `Night ${n}`;
+    node.textContent = isBoss ? '☠' : `${n}`;
+    waveNodesBar.appendChild(node);
+  }
+}
+
+let lastRailKey = '';
+function renderRightSkillRail(skillsMap) {
+  const key = JSON.stringify(skillsMap);
+  if (key === lastRailKey) return;
+  lastRailKey = key;
+
+  rightSkillRail.innerHTML = '';
+  const entries = Object.entries(skillsMap);
+  const slotCount = Math.max(4, entries.length);
+  for (let i = 0; i < slotCount; i++) {
+    const slot = document.createElement('div');
+    if (entries[i]) {
+      const [id, lvl] = entries[i];
+      const def = SKILLS[id];
+      slot.className = `rail-slot filled${lvl >= def.maxLevel ? ' awakened' : ''}`;
+      slot.title = `${lvl >= def.maxLevel ? def.evolvedName : def.name} (Lv.${lvl})`;
+      slot.innerHTML = `<span>${def.icon}</span><span class="rail-lvl">${lvl >= def.maxLevel ? '★' : lvl}</span>`;
+    } else {
+      slot.className = 'rail-slot';
+    }
+    rightSkillRail.appendChild(slot);
+  }
+}
+
 const engine = new GameEngine(canvasContainer, {
   onRunStarted() {
     titleScreen.classList.add('hidden');
@@ -82,125 +117,191 @@ const engine = new GameEngine(canvasContainer, {
     skillModal.classList.add('hidden');
     hudTop.classList.remove('hidden');
     hudBottom.classList.remove('hidden');
-    if ('ontouchstart' in window) {
-      $('touch-joystick').classList.remove('hidden');
-    }
+    rightSkillRail.classList.remove('hidden');
+    lastRailKey = '';
+    renderRightSkillRail({});
   },
 
   onTitleReturn() {
     hudTop.classList.add('hidden');
     hudBottom.classList.add('hidden');
+    rightSkillRail.classList.add('hidden');
     bossHud.classList.add('hidden');
-    dayBanner.classList.add('hidden');
-    buildPanel.classList.add('hidden');
+    coachBubble.classList.add('hidden');
+    slotBuildPopup.classList.add('hidden');
     pauseModal.classList.add('hidden');
     summaryModal.classList.add('hidden');
     skillModal.classList.add('hidden');
-    $('touch-joystick').classList.add('hidden');
     titleScreen.classList.remove('hidden');
-    renderTitleMenus();
+    renderLobby();
   },
 
-  onPhaseChange(phase, night, waveCfg) {
+  onPhaseChange(phase, night) {
+    renderWaveNodes(night);
     if (phase === 'day') {
-      phaseBadge.classList.remove('is-night');
-      phaseIcon.textContent = '☀️';
-      phaseLabel.textContent = `DAY ${night}`;
-      waveTitle.textContent = 'BUILD & FORTIFY';
+      waveTimerEl.classList.add('hidden');
+      hostilesPill.classList.add('hidden');
       btnStartNight.classList.remove('hidden');
+      btnTitan.classList.add('hidden');
       btnDash.classList.add('hidden');
       bossHud.classList.add('hidden');
-      bossBadge.classList.toggle('hidden', !(waveCfg && waveCfg.boss));
     } else {
-      phaseBadge.classList.add('is-night');
-      phaseIcon.textContent = '🌙';
-      phaseLabel.textContent = `NIGHT ${night}`;
-      waveTitle.textContent = waveCfg?.boss ? 'BOSS SIEGE' : 'HORDE INVASION';
+      waveTimerEl.classList.remove('hidden');
+      hostilesPill.classList.remove('hidden');
       btnStartNight.classList.add('hidden');
+      btnTitan.classList.remove('hidden');
       btnDash.classList.remove('hidden');
-      buildPanel.classList.add('hidden');
-      bossBadge.classList.toggle('hidden', !(waveCfg && waveCfg.boss));
+      slotBuildPopup.classList.add('hidden');
     }
   },
 
   onHudUpdate(snap) {
-    hqHpText.textContent = `${snap.hqHp} / ${snap.hqMaxHp}`;
+    heroLevelEl.textContent = `Lv.${snap.heroLevel}`;
+    heroXpFill.style.width = `${Math.max(0, Math.min(100, snap.heroXpRatio * 100))}%`;
+    goldValueEl.textContent = `${snap.gold}`;
+    goldIncomeEl.textContent = `+${snap.dailyIncome}/d`;
+
+    hqHpText.textContent = `${snap.hqHp}/${snap.hqMaxHp}`;
     hqHpFill.style.width = `${Math.max(0, Math.min(100, (snap.hqHp / Math.max(1, snap.hqMaxHp)) * 100))}%`;
 
-    goldValue.textContent = `${snap.gold}`;
-    goldIncome.textContent = `+${snap.dailyIncome}/day`;
-    killsValue.textContent = `${snap.kills}`;
-
-    heroLevelEl.textContent = `LV ${snap.heroLevel}`;
-    heroNameTag.textContent = snap.companion
-      ? `STRIKER CAT + ${snap.companion.name.toUpperCase()}`
-      : 'STRIKER CAT';
-    heroHpText.textContent = `${snap.heroHp} / ${snap.heroMaxHp}`;
-    heroHpFill.style.width = `${Math.max(0, Math.min(100, (snap.heroHp / Math.max(1, snap.heroMaxHp)) * 100))}%`;
-    heroXpFill.style.width = `${Math.max(0, Math.min(100, snap.heroXpRatio * 100))}%`;
-
     if (snap.state === 'night') {
-      waveTitle.textContent = `${snap.waveRemaining} HOSTILES LEFT`;
-      waveBarFill.style.width = `${Math.round(snap.waveProgress * 100)}%`;
-    } else {
-      waveBarFill.style.width = '100%';
+      waveTimerEl.textContent = formatTimer(snap.waveElapsed);
+      hostilesCount.textContent = `${snap.waveRemaining}`;
     }
 
-    // Titan meter
-    titanPct.textContent = snap.titanActive ? 'ACTIVE!' : `${snap.titanCharge}%`;
-    titanFill.style.width = `${snap.titanActive ? 100 : snap.titanCharge}%`;
+    titanPct.textContent = snap.titanActive ? 'ON!' : `${snap.titanCharge}%`;
+    titanFill.style.height = `${snap.titanActive ? 100 : snap.titanCharge}%`;
     btnTitan.disabled = !(snap.state === 'night' && snap.titanCharge >= 100 && !snap.titanActive);
-
     btnDash.classList.toggle('cooldown', !snap.dashReady);
 
-    // Boss bar
     if (snap.activeBoss) {
       bossHud.classList.remove('hidden');
-      bossNameEl.textContent = snap.activeBoss.name;
-      bossHpNumEl.textContent = `${snap.activeBoss.hp} / ${snap.activeBoss.maxHp}`;
-      bossBarFill.style.width = `${Math.max(0, (snap.activeBoss.hp / snap.activeBoss.maxHp) * 100)}%`;
+      $('boss-name').textContent = snap.activeBoss.name;
+      $('boss-hp-num').textContent = `${snap.activeBoss.hp} / ${snap.activeBoss.maxHp}`;
+      $('boss-bar-fill').style.width = `${Math.max(0, (snap.activeBoss.hp / snap.activeBoss.maxHp) * 100)}%`;
     } else {
       bossHud.classList.add('hidden');
     }
 
-    renderSkillsDock(snap.skills);
+    renderRightSkillRail(snap.skills);
   },
 
   onBossTelegraph(active) {
-    bossTelegraphHint.classList.toggle('hidden', !active);
+    $('boss-telegraph-hint').classList.toggle('hidden', !active);
   },
 
-  onPadSelected(padId, padInfo, existingBuilding, gold) {
-    renderBuildPanel(padId, padInfo, existingBuilding, gold);
+  onSlotSelected(slot, built, gold) {
+    const def = BUILDINGS[slot.type];
+    slotIconEl.textContent = def.icon;
+
+    if (!built) {
+      const cost = def.levels[0].cost;
+      slotTitleEl.textContent = `${def.name} Lv.1`;
+      slotSubEl.textContent = 'READY TO CONSTRUCT';
+      slotDescEl.textContent = def.desc;
+      btnSlotLabel.textContent = 'Build';
+      btnSlotCost.textContent = `🪙 ${cost}`;
+      btnSlotBuild.disabled = gold < cost;
+      btnSlotBuild.classList.remove('hidden');
+      btnSlotRepair.classList.add('hidden');
+    } else {
+      slotTitleEl.textContent = `${def.name} Lv.${built.level}`;
+      if (built.level < def.maxLevel) {
+        const next = def.levels[built.level];
+        slotSubEl.textContent = `HP ${Math.ceil(built.hp)}/${Math.ceil(built.maxHp)} • NEXT LV.${built.level + 1}`;
+        const preview = next.dailyGold
+          ? `Upgrade Daily Gold → +${next.dailyGold}/day & Max HP → ${next.hp}`
+          : next.unitHp
+            ? `Upgrade Squad HP → ${next.unitHp}, DMG → ${next.unitDmg}${next.isGolem ? ' (Boulder Golems!)' : ''}`
+            : next.damage
+              ? `Upgrade DMG → ${next.damage}, Max HP → ${next.hp}`
+              : next.thorns
+                ? `Upgrade Wall HP → ${next.hp}, Sawtooth Thorns → ${next.thorns}`
+                : `Faster Buff Orbs & Max HP → ${next.hp}`;
+        slotDescEl.textContent = preview;
+        btnSlotLabel.textContent = 'Upgrade';
+        btnSlotCost.textContent = `🪙 ${next.cost}`;
+        btnSlotBuild.disabled = gold < next.cost;
+        btnSlotBuild.classList.remove('hidden');
+      } else {
+        slotSubEl.textContent = `MAX LEVEL • HP ${Math.ceil(built.hp)}/${Math.ceil(built.maxHp)}`;
+        slotDescEl.textContent = def.desc;
+        btnSlotBuild.classList.add('hidden');
+      }
+
+      if (built.hp < built.maxHp - 1) {
+        const repCost = Math.max(1, Math.round(((built.maxHp - built.hp) / built.maxHp) * 4));
+        btnRepairCost.textContent = `🪙 ${repCost}`;
+        btnSlotRepair.disabled = gold < repCost;
+        btnSlotRepair.classList.remove('hidden');
+      } else {
+        btnSlotRepair.classList.add('hidden');
+      }
+    }
+
+    slotBuildPopup.classList.remove('hidden');
   },
 
-  onPadClosed() {
-    buildPanel.classList.add('hidden');
+  onSlotClosed() {
+    slotBuildPopup.classList.add('hidden');
   },
 
-  onSkillDraft(choices, newLevel) {
+  onSkillDraft(choices, _lvl, ownedSkills) {
     currentSkillChoices = choices;
-    skillModalTitle.textContent = `Hero reached Level ${newLevel} — pick a card (Keys 1–3)`;
-    skillCardsContainer.innerHTML = '';
 
+    // Render Attack & Defense equipped skill bars above the 3 pennant cards (matching real screenshot!)
+    const atkOwned = Object.entries(ownedSkills).filter(([id]) => SKILLS[id].slotType === 'attack');
+    const defOwned = Object.entries(ownedSkills).filter(([id]) => SKILLS[id].slotType === 'defense');
+
+    const fillRow = (container, list, maxSlots) => {
+      container.innerHTML = '';
+      for (let i = 0; i < maxSlots; i++) {
+        const s = document.createElement('div');
+        if (list[i]) {
+          const [id, lv] = list[i];
+          s.className = 'eq-slot filled';
+          s.innerHTML = `<span>${SKILLS[id].icon}</span><span class="eq-slot-lvl">${lv}</span>`;
+        } else {
+          s.className = 'eq-slot';
+        }
+        container.appendChild(s);
+      }
+    };
+    fillRow(eqAttackSlots, atkOwned, 4);
+    fillRow(eqDefenseSlots, defOwned, 3);
+
+    // Render 3 Iconic Golden-Header Pennant Skill Cards!
+    skillCardsContainer.innerHTML = '';
     choices.forEach((c, idx) => {
-      const elInfo = ELEMENTS[c.def.element];
-      const card = document.createElement('button');
-      card.className = `skill-card${c.isAwakening ? ' awakening' : ''}`;
-      card.innerHTML = `
-        <div class="skill-card-top">
-          <div class="skill-icon-big">${c.def.icon}</div>
-          <span class="skill-lvl-tag">${c.isAwakening ? '★ AWAKEN LV 6' : c.curLvl === 0 ? 'NEW LV 1' : `LV ${c.curLvl} → ${c.nextLvl}`}</span>
+      const btn = document.createElement('button');
+      btn.className = `pennant-card${c.isAwakening ? ' awakening' : ''}`;
+
+      // 5 Gold Stars representing Lv 1..5 (and glowing Awakened stars at Lv 6!)
+      let starsHtml = '';
+      for (let s = 1; s <= 5; s++) {
+        const filled = c.isAwakening ? true : s <= c.nextLvl;
+        starsHtml += `<span class="${filled ? 'star-on' : 'star-off'}">★</span>`;
+      }
+
+      const showHot = c.isAwakening || c.hasSynergy || c.def.hot;
+
+      btn.innerHTML = `
+        ${showHot ? `<div class="hot-ribbon">${c.isAwakening ? 'MAX!' : 'Hot'}</div>` : ''}
+        <div class="pennant-inner">
+          <div class="pennant-top">
+            <div class="pennant-title">${c.isAwakening ? c.def.evolvedName : c.def.name}</div>
+            <div class="pennant-icon-frame">${c.def.icon}</div>
+            <div class="pennant-stars">${starsHtml}</div>
+          </div>
+          <div class="pennant-body">
+            <p class="pennant-desc">${c.cardText}</p>
+            ${c.hasSynergy ? `<div class="pennant-synergy">✦ +25% Hero Bond Synergy</div>` : ''}
+            <div class="pennant-key">Press <kbd>${idx + 1}</kbd> or Tap</div>
+          </div>
         </div>
-        <h3>${c.isAwakening ? c.def.evolvedName : c.def.name}</h3>
-        <span class="el-pill" style="color:${elInfo.color}; align-self:flex-start">${elInfo.icon} ${elInfo.label}</span>
-        <p class="skill-card-desc">${c.isAwakening ? c.def.evolvedDesc : c.def.desc}</p>
-        <div class="skill-card-stat">${c.statPreview}</div>
-        ${c.hasSynergy ? `<div class="synergy-tag">✦ +25% Companion Elemental Synergy</div>` : ''}
-        <div class="skill-key-hint">Press <kbd>${idx + 1}</kbd> or click</div>
       `;
-      card.addEventListener('click', () => engine.chooseSkill(c.id));
-      skillCardsContainer.appendChild(card);
+      btn.addEventListener('click', () => engine.chooseSkill(c.id));
+      skillCardsContainer.appendChild(btn);
     });
 
     skillModal.classList.remove('hidden');
@@ -215,67 +316,63 @@ const engine = new GameEngine(canvasContainer, {
     pauseModal.classList.toggle('hidden', !paused);
   },
 
+  onCoachHint(msg) {
+    if (!msg) {
+      coachBubble.classList.add('hidden');
+      return;
+    }
+    coachText.textContent = msg;
+    coachBubble.classList.remove('hidden');
+    clearTimeout(coachTimer);
+    coachTimer = setTimeout(() => {
+      coachBubble.classList.add('hidden');
+    }, 5200);
+  },
+
   onRunSummary(data) {
     hudTop.classList.add('hidden');
     hudBottom.classList.add('hidden');
+    rightSkillRail.classList.add('hidden');
     bossHud.classList.add('hidden');
-    dayBanner.classList.add('hidden');
-    buildPanel.classList.add('hidden');
+    coachBubble.classList.add('hidden');
+    slotBuildPopup.classList.add('hidden');
 
     const badge = $('summary-badge');
-    badge.textContent = data.victory ? 'VICTORY' : 'BASE FALLEN';
+    badge.textContent = data.victory ? 'VICTORY' : 'DEFEAT';
     badge.classList.toggle('defeat', !data.victory);
 
-    $('summary-title').textContent = data.victory ? 'WASTELAND SECURED!' : 'OVERRUN IN THE DARK';
+    $('summary-title').textContent = data.victory ? 'WASTELAND SECURED!' : 'CAMP OVERRUN';
     $('summary-subtitle').textContent = data.victory
-      ? 'You survived all 10 Nights and defeated the Apex Wasteland Hound!'
-      : 'Spend your Paw Coins in the Armory to grow permanently stronger for your next run.';
+      ? 'You survived all 10 Nights and defeated the Doomsday Titan Zombie!'
+      : 'Use your Banknotes to forge stronger Gear and unlock new Cat Heroes.';
 
     $('sum-nights').textContent = `${data.nightsSurvived}`;
     $('sum-kills').textContent = `${data.kills}`;
     $('sum-level').textContent = `${data.level}`;
-    $('sum-coins').textContent = `+${data.coinsEarned}`;
+    $('sum-notes').textContent = `+${data.notesEarned} 💵`;
 
-    const continueBtn = $('btn-continue-endless');
-    continueBtn.classList.toggle('hidden', !data.canContinueEndless);
+    $('btn-continue-endless').classList.toggle('hidden', !data.canContinueEndless);
 
-    // Damage Contribution Breakdown (inspired by Duck Survival post-battle report)
     const entries = [
-      { label: '🐱 Protagonist Cat', val: data.damageStats.protagonist, color: '#f4a635' },
-      { label: '✨ Roguelike Skills', val: data.damageStats.skills, color: '#df5b2f' },
-      { label: '🔫 Turrets & Buildings', val: data.damageStats.buildings, color: '#2dd4bf' },
-      { label: '🐾 Companion Hero', val: data.damageStats.companion, color: '#38bdf8' },
+      { label: '🐱 Striker Cat', val: data.damageStats.protagonist, color: '#f59e0b' },
+      { label: '⚡ Roguelike Skills', val: data.damageStats.skills, color: '#f97316' },
+      { label: '🔫 Towers & Infantry', val: data.damageStats.buildings, color: '#10b981' },
+      { label: '🐾 Hero Squad', val: data.damageStats.companion, color: '#38bdf8' },
     ];
-    const total = Math.max(1, entries.reduce((acc, e) => acc + e.val, 0));
-    const barsEl = $('damage-bars');
-    barsEl.innerHTML = '';
+    const total = Math.max(1, entries.reduce((a, b) => a + b.val, 0));
+    const bars = $('damage-bars');
+    bars.innerHTML = '';
     entries.forEach((e) => {
       const pct = Math.round((e.val / total) * 100);
       const row = document.createElement('div');
       row.innerHTML = `
-        <div class="dmg-row-head">
-          <span>${e.label}</span>
-          <strong>${e.val.toLocaleString()} (${pct}%)</strong>
-        </div>
-        <div class="dmg-track">
-          <div class="dmg-fill" style="width:${pct}%; background:${e.color}"></div>
-        </div>
+        <div class="dmg-row-head"><span>${e.label}</span><span>${e.val.toLocaleString()} (${pct}%)</span></div>
+        <div class="dmg-track"><div class="dmg-fill" style="width:${pct}%; background:${e.color}"></div></div>
       `;
-      barsEl.appendChild(row);
+      bars.appendChild(row);
     });
 
     summaryModal.classList.remove('hidden');
-  },
-
-  onToast(msg) {
-    dayBannerText.textContent = msg;
-    dayBanner.classList.remove('hidden');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      if (engine.state === 'night') {
-        dayBanner.classList.add('hidden');
-      }
-    }, 4200);
   },
 
   onFloatingText(x, y, text, color) {
@@ -286,219 +383,93 @@ const engine = new GameEngine(canvasContainer, {
     el.style.top = `${y}px`;
     el.style.color = color;
     floatingLayer.appendChild(el);
-    setTimeout(() => el.remove(), 860);
+    setTimeout(() => el.remove(), 820);
   },
 });
 
-// ---- UI RENDERERS ----
+// ---- LOBBY RENDERER ----
 
-let lastSkillsKey = '';
-function renderSkillsDock(skillsMap) {
-  const key = JSON.stringify(skillsMap);
-  if (key === lastSkillsKey) return;
-  lastSkillsKey = key;
-
-  skillsDock.innerHTML = '';
-  Object.entries(skillsMap).forEach(([id, lvl]) => {
-    const def = SKILLS[id];
-    const chip = document.createElement('div');
-    chip.className = `skill-chip${lvl >= def.maxLevel ? ' awakened' : ''}`;
-    chip.title = `${lvl >= def.maxLevel ? def.evolvedName : def.name} (Lv.${lvl}/${def.maxLevel})`;
-    chip.innerHTML = `
-      <span>${def.icon}</span>
-      <span class="skill-chip-lvl">${lvl >= def.maxLevel ? 'MAX' : `L${lvl}`}</span>
-    `;
-    skillsDock.appendChild(chip);
-  });
-}
-
-function renderBuildPanel(padId, padInfo, existing, gold) {
-  buildPadTag.textContent = padInfo?.label || 'BUILD PAD';
-  buildOptionsGrid.innerHTML = '';
-
-  if (!existing) {
-    buildPanelTitle.textContent = 'Construct Structure';
-    BUILDABLE_IDS.forEach((typeId) => {
-      const def = BUILDINGS[typeId];
-      const cost = def.levels[0].cost;
-      const btn = document.createElement('button');
-      btn.className = 'build-opt-btn';
-      btn.disabled = gold < cost;
-      btn.innerHTML = `
-        <div class="build-opt-icon">${def.icon}</div>
-        <div class="build-opt-info">
-          <div class="build-opt-title">${def.name}</div>
-          <div class="build-opt-desc">${def.desc}</div>
-        </div>
-        <div class="build-opt-cost">${cost} 🪙</div>
-      `;
-      btn.addEventListener('click', () => engine.buildOnPad(padId, typeId));
-      buildOptionsGrid.appendChild(btn);
-    });
-  } else {
-    const def = BUILDINGS[existing.type];
-    buildPanelTitle.textContent = `${def.name} (Lv. ${existing.level})`;
-
-    // Upgrade button
-    if (existing.level < def.maxLevel) {
-      const next = def.levels[existing.level];
-      const upBtn = document.createElement('button');
-      upBtn.className = 'build-opt-btn';
-      upBtn.disabled = gold < next.cost;
-      const bonusLine = next.dailyGold
-        ? `Daily Gold → +${next.dailyGold}/day, HP → ${next.hp}`
-        : next.unitHp
-          ? `Squad HP → ${next.unitHp}, DMG → ${next.unitDmg}${next.isGolem ? ' (Mecha-Golem!)' : ''}`
-          : next.damage
-            ? `DMG → ${next.damage}, HP → ${next.hp}`
-            : `HP → ${next.hp}, Thorns → ${next.thorns}`;
-
-      upBtn.innerHTML = `
-        <div class="build-opt-icon">⬆️</div>
-        <div class="build-opt-info">
-          <div class="build-opt-title">Upgrade to Lv. ${existing.level + 1}</div>
-          <div class="build-opt-desc">${bonusLine}</div>
-        </div>
-        <div class="build-opt-cost">${next.cost} 🪙</div>
-      `;
-      upBtn.addEventListener('click', () => engine.upgradePad(padId));
-      buildOptionsGrid.appendChild(upBtn);
-    } else {
-      const maxNote = document.createElement('div');
-      maxNote.className = 'build-opt-btn';
-      maxNote.style.cursor = 'default';
-      maxNote.innerHTML = `
-        <div class="build-opt-icon">★</div>
-        <div class="build-opt-info">
-          <div class="build-opt-title">Maximum Level Reached</div>
-          <div class="build-opt-desc">HP: ${Math.ceil(existing.hp)} / ${Math.ceil(existing.maxHp)}</div>
-        </div>
-      `;
-      buildOptionsGrid.appendChild(maxNote);
-    }
-
-    // Repair button if damaged
-    if (existing.hp < existing.maxHp - 1) {
-      const missingRatio = (existing.maxHp - existing.hp) / existing.maxHp;
-      const repCost = Math.max(8, Math.round(missingRatio * 35));
-      const repBtn = document.createElement('button');
-      repBtn.className = 'build-opt-btn';
-      repBtn.disabled = gold < repCost;
-      repBtn.innerHTML = `
-        <div class="build-opt-icon">🔧</div>
-        <div class="build-opt-info">
-          <div class="build-opt-title">Repair Structure</div>
-          <div class="build-opt-desc">Restore HP from ${Math.ceil(existing.hp)} to ${Math.ceil(existing.maxHp)}</div>
-        </div>
-        <div class="build-opt-cost">${repCost} 🪙</div>
-      `;
-      repBtn.addEventListener('click', () => engine.repairPad(padId));
-      buildOptionsGrid.appendChild(repBtn);
-    }
-
-    // Salvage button (non-HQ)
-    if (padId !== 'hq') {
-      let spent = 0;
-      for (let i = 0; i < existing.level; i++) spent += def.levels[i].cost;
-      const refund = Math.round(spent * 0.6);
-      const salBtn = document.createElement('button');
-      salBtn.className = 'build-opt-btn danger-btn';
-      salBtn.innerHTML = `
-        <div class="build-opt-icon">♻️</div>
-        <div class="build-opt-info">
-          <div class="build-opt-title">Salvage Building</div>
-          <div class="build-opt-desc">Clear this pad and recover 60% of Gold spent</div>
-        </div>
-        <div class="build-opt-cost">+${refund} 🪙</div>
-      `;
-      salBtn.addEventListener('click', () => engine.salvagePad(padId));
-      buildOptionsGrid.appendChild(salBtn);
-    }
-  }
-
-  buildPanel.classList.remove('hidden');
-}
-
-function renderTitleMenus() {
+function renderLobby() {
   const meta = engine.meta;
-  pawCoinsBank.textContent = `${meta.pawCoins}`;
+  banknotesVal.textContent = `${meta.banknotes}`;
 
-  // Companion Hero cards
-  companionGrid.innerHTML = '';
-  COMPANIONS.forEach((c) => {
-    const unlocked = meta.unlockedCompanions.includes(c.id);
-    const selected = meta.selectedCompanion === c.id;
-    const elInfo = ELEMENTS[c.element];
-
+  heroGrid.innerHTML = '';
+  HEROES.forEach((h) => {
+    const unlocked = meta.unlockedHeroes.includes(h.id);
+    const deployed = meta.activeHeroes.includes(h.id);
+    const el = ELEMENTS[h.element];
     const card = document.createElement('button');
-    card.className = `comp-card${selected ? ' selected' : ''}`;
+    card.className = `hero-card${deployed ? ' deployed' : ''}`;
     card.innerHTML = `
-      <div class="comp-top">
-        <span class="comp-name">${c.name}</span>
-        <span class="el-pill" style="color:${elInfo.color}">${elInfo.icon} ${elInfo.label}</span>
+      <div class="hero-top">
+        <span class="hero-name">${el.icon} ${h.name}</span>
+        <span class="rarity-tag">${h.rarity}</span>
       </div>
-      <div class="comp-title">${c.title}</div>
-      <div class="comp-desc">${c.desc}</div>
-      <div class="comp-status${unlocked ? '' : ' locked'}">
-        ${selected ? '✓ DEPLOYED' : unlocked ? 'SELECT HERO' : `UNLOCK (${c.unlockCost} 🪙)`}
+      <div class="hero-desc">${h.desc}</div>
+      <div class="hero-foot${unlocked ? '' : ' locked'}">
+        ${deployed ? '✓ DEPLOYED IN BATTLE' : unlocked ? 'TAP TO DEPLOY' : `UNLOCK • ${h.unlockCost} 💵`}
       </div>
     `;
     card.addEventListener('click', () => {
       sound.init();
-      if (unlocked) {
-        engine.selectCompanion(c.id);
-        renderTitleMenus();
-      } else if (engine.unlockCompanion(c.id)) {
-        renderTitleMenus();
-      }
+      if (engine.toggleHeroDeploy(h.id)) renderLobby();
     });
-    companionGrid.appendChild(card);
+    heroGrid.appendChild(card);
   });
 
-  // Armory Permanent Gear cards
-  armoryGrid.innerHTML = '';
-  ARMORY_ITEMS.forEach((item) => {
-    const lvl = meta.armory[item.id] ?? 0;
-    const maxed = lvl >= item.maxLevel;
-    const cost = item.baseCost + lvl * item.costStep;
-
+  gearGrid.innerHTML = '';
+  GEAR_SLOTS.forEach((g) => {
+    const lvl = meta.gear[g.id] ?? 0;
+    const maxed = lvl >= g.maxLevel;
+    const cost = g.baseCost + lvl * g.step;
     const card = document.createElement('button');
-    card.className = 'armory-card';
-    card.disabled = maxed || meta.pawCoins < cost;
+    card.className = 'gear-card';
+    card.disabled = maxed || meta.banknotes < cost;
     card.innerHTML = `
-      <div class="armory-head">
-        <span class="armory-name">${item.icon} ${item.name}</span>
-        <span class="armory-lvl">LV ${lvl}/${item.maxLevel}</span>
-      </div>
-      <div class="armory-desc">${item.desc}</div>
-      <div class="armory-cost">${maxed ? '★ MAXED' : `UPGRADE • ${cost} 🪙`}</div>
+      <div class="gear-top"><span>${g.icon} ${g.name}</span><span>Lv.${lvl}/${g.maxLevel}</span></div>
+      <div class="gear-bonus">${g.bonusText} / lv</div>
+      <div class="gear-cost">${maxed ? '★ MAXED' : `FORGE • ${cost} 💵`}</div>
     `;
     card.addEventListener('click', () => {
       sound.init();
-      if (engine.upgradeArmory(item.id)) {
-        renderTitleMenus();
-      }
+      if (engine.upgradeGear(g.id)) renderLobby();
     });
-    armoryGrid.appendChild(card);
+    gearGrid.appendChild(card);
   });
 }
 
-// ---- BUTTON & KEYBOARD WIRING ----
+// Lobby tabs
+$('tab-heroes').addEventListener('click', () => {
+  $('tab-heroes').classList.add('active');
+  $('tab-gear').classList.remove('active');
+  $('panel-heroes').classList.remove('hidden');
+  $('panel-gear').classList.add('hidden');
+});
+$('tab-gear').addEventListener('click', () => {
+  $('tab-gear').classList.add('active');
+  $('tab-heroes').classList.remove('active');
+  $('panel-gear').classList.remove('hidden');
+  $('panel-heroes').classList.add('hidden');
+});
 
+// Controls wiring
 $('btn-play').addEventListener('click', () => engine.startNewRun());
 $('btn-start-night').addEventListener('click', () => engine.startNight());
+$('btn-slot-build').addEventListener('click', () => engine.actOnSlot());
+$('btn-slot-repair').addEventListener('click', () => engine.repairSlot());
+$('btn-close-slot').addEventListener('click', () => engine.closeSlotSelection());
 $('btn-titan').addEventListener('click', () => engine.triggerTitan());
 $('btn-dash').addEventListener('click', () => engine.triggerDash());
-$('btn-close-build').addEventListener('click', () => engine.closePadSelection());
 $('btn-pause').addEventListener('click', () => engine.togglePause());
 $('btn-resume').addEventListener('click', () => engine.togglePause());
 $('btn-quit-run').addEventListener('click', () => engine.returnToTitle());
 $('btn-play-again').addEventListener('click', () => engine.startNewRun());
-$('btn-back-armory').addEventListener('click', () => engine.returnToTitle());
+$('btn-back-lobby').addEventListener('click', () => engine.returnToTitle());
 $('btn-continue-endless').addEventListener('click', () => {
   summaryModal.classList.add('hidden');
   hudTop.classList.remove('hidden');
   hudBottom.classList.remove('hidden');
+  rightSkillRail.classList.remove('hidden');
   engine.continueEndless();
 });
 
@@ -512,11 +483,8 @@ window.addEventListener('keydown', (e) => {
   engine.keys.add(e.code);
 
   if (e.code === 'Escape') {
-    if (!buildPanel.classList.contains('hidden')) {
-      engine.closePadSelection();
-    } else if (engine.state === 'day' || engine.state === 'night' || engine.state === 'paused') {
-      engine.togglePause();
-    }
+    if (!slotBuildPopup.classList.contains('hidden')) engine.closeSlotSelection();
+    else if (engine.state === 'day' || engine.state === 'night' || engine.state === 'paused') engine.togglePause();
     return;
   }
 
@@ -533,8 +501,10 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (e.code === 'KeyE' && engine.state === 'day') {
-    engine.interactNearestPad();
+    if (engine.activeSlotId) engine.actOnSlot();
+    else engine.interactNearestSlot();
   }
+
   if (e.code === 'Space') {
     if (engine.state === 'day') {
       e.preventDefault();
@@ -544,6 +514,7 @@ window.addEventListener('keydown', (e) => {
       engine.triggerDash();
     }
   }
+
   if (e.code === 'KeyQ' && engine.state === 'night') {
     engine.triggerTitan();
   }
@@ -553,48 +524,45 @@ window.addEventListener('keyup', (e) => {
   engine.keys.delete(e.code);
 });
 
-// ---- VIRTUAL TOUCH JOYSTICK ----
-const joyBase = document.querySelector('.joy-base');
-const joyKnob = $('joy-knob');
-let joyActiveId = null;
+// Interactive Virtual Joystick (works with BOTH mouse drag and touch!)
+const joyRing = $('joy-ring');
+const joyThumb = $('joy-thumb');
+let joyPointerId = null;
 
-if (joyBase) {
-  const updateJoy = (clientX, clientY) => {
-    const rect = joyBase.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const maxR = rect.width * 0.38;
-    let dx = clientX - cx;
-    let dy = clientY - cy;
-    const dist = Math.hypot(dx, dy);
-    if (dist > maxR) {
-      dx = (dx / dist) * maxR;
-      dy = (dy / dist) * maxR;
-    }
-    joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-    engine.joyVec.x = dx / maxR;
-    engine.joyVec.y = dy / maxR;
-  };
+const updateJoy = (clientX, clientY) => {
+  const rect = joyRing.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const maxR = rect.width * 0.38;
+  let dx = clientX - cx;
+  let dy = clientY - cy;
+  const d = Math.hypot(dx, dy);
+  if (d > maxR) {
+    dx = (dx / d) * maxR;
+    dy = (dy / d) * maxR;
+  }
+  joyThumb.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  engine.joyVec.x = dx / maxR;
+  engine.joyVec.y = dy / maxR;
+};
 
-  joyBase.addEventListener('pointerdown', (e) => {
-    joyActiveId = e.pointerId;
-    joyBase.setPointerCapture(e.pointerId);
-    updateJoy(e.clientX, e.clientY);
-  });
-  joyBase.addEventListener('pointermove', (e) => {
-    if (e.pointerId === joyActiveId) updateJoy(e.clientX, e.clientY);
-  });
-  const resetJoy = (e) => {
-    if (e.pointerId === joyActiveId) {
-      joyActiveId = null;
-      joyKnob.style.transform = 'translate(-50%, -50%)';
-      engine.joyVec.x = 0;
-      engine.joyVec.y = 0;
-    }
-  };
-  joyBase.addEventListener('pointerup', resetJoy);
-  joyBase.addEventListener('pointercancel', resetJoy);
-}
+joyRing.addEventListener('pointerdown', (e) => {
+  joyPointerId = e.pointerId;
+  joyRing.setPointerCapture(e.pointerId);
+  updateJoy(e.clientX, e.clientY);
+});
+joyRing.addEventListener('pointermove', (e) => {
+  if (e.pointerId === joyPointerId) updateJoy(e.clientX, e.clientY);
+});
+const releaseJoy = (e) => {
+  if (e.pointerId === joyPointerId) {
+    joyPointerId = null;
+    joyThumb.style.transform = 'translate(-50%, -50%)';
+    engine.joyVec.x = 0;
+    engine.joyVec.y = 0;
+  }
+};
+joyRing.addEventListener('pointerup', releaseJoy);
+joyRing.addEventListener('pointercancel', releaseJoy);
 
-// Render initial title screen menus
-renderTitleMenus();
+renderLobby();
